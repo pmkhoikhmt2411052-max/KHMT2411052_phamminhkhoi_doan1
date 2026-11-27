@@ -17,6 +17,15 @@ export function formatMoney(value: string | number | null | undefined): string {
   return `${moneyFormatter.format(amount)} đ`
 }
 
+/**
+ * Chuyển ngày (YYYY-MM-DD từ input type="date") thành mốc UTC+7 cho API.
+ * Backend dùng z.coerce.date() rồi so sánh Date thật, nên gửi kèm offset +07:00
+ * để khớp giờ Việt Nam; không dùng suffix Z (sẽ lệch 7 tiếng).
+ */
+export function toVietnamDayBoundary(date: string, endOfDay = false): string {
+  return `${date}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}+07:00`
+}
+
 /** Chuyển chuỗi tiền sang số để so sánh ở client; trả null nếu không hợp lệ. */
 export function toMoneyNumber(value: string | number | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null

@@ -1,0 +1,23 @@
+# Nguồn ảnh minh họa sản phẩm BookMark
+
+Cập nhật: 2026-11-27. Tất cả ảnh tải về từ Openverse (CC0 / Public Domain), lưu dưới dạng JPEG trong `frontend/public/images/products/`. Các ảnh minh họa chung, không phải bìa chính thức của đầu sách. Một số kết quả ban đầu không khớp nội dung đã được thay bằng truy vấn cụ thể hơn (SP014, SP015, SP016, SP022–SP026).
+
+| Mã | File | Truy vấn | Tiêu đề ảnh | Tác giả | Giấy phép | URL ảnh | URL giấy phép | Kiểm tra |
+|---|---|---|---|---|---|---|---|---|
+| SP011 | SP011.jpg | literature book | Reader | svklimkin | cc0 1.0 | https://live.staticflickr.com/4370/36412358965_0ec43e5de3_b.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (1024, 666) |
+| SP012 | SP012.jpg | book reading | Theme day - books - reading to our grandson | Greenville, SC Daily Photo | cc0 1.0 | https://live.staticflickr.com/65535/47951635221_6837bdde1b.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (500, 334) |
+| SP013 | SP013.jpg | stack of books | Woman holding stack old books | None | cc0 1.0 | https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9zdGF0aWMvaW1hZ2Uvd2Vic2l0ZS8yMDIyLTA0L2xyL3B4NTQxMjY0LWltYWdlLWt6MmU5ZW03LmpwZw.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | WEBP (1024, 683) |
+| SP014 | SP014.jpg | self help book | PLEH FLES (A muddle of self help books) | JOHN K THORNE | cc0 1.0 | https://live.staticflickr.com/65535/51538541262_bfd6a181c1_b.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (1024, 683) |
+| SP015 | SP015.jpg | open book on desk | Open book | freestocks.org | cc0 1.0 | https://live.staticflickr.com/1711/26421751605_5905f54891_b.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (1024, 683) |
+| SP016 | SP016.jpg | books and coffee | Reading book morning coffee | — | cc0 1.0 | https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9zdGF0aWMvaW1hZ2Uvd2Vic2l0ZS8yMDIyLTA0L2xyL2ZyYmlibGVfc3R1ZHlfY29mZmVlX2N1cF8wLWltYWdlLWt5YmU3Y3JkLmpwZw.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | WEBP (1024, 683) → JPEG |
+| SP018 | SP018.jpg | comic books | Praktica MTL 5 + Helios 44-2 2/58 - Mother Reading to her Daughters a Comic Book | Kojotisko | cc0 1.0 | https://live.staticflickr.com/5587/14006848637_16c1f43635_b.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (1023, 685) |
+| SP021 | SP021.jpg | spiral notebook | Spiral notebook | terri_bateman | cc0 1.0 | https://live.staticflickr.com/1891/44122997821_21b3dd5159_b.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (768, 1024) |
+| SP022 | SP022.jpg | felt pens | Marker pen used by architect Michael Marshall | Paper Mate, American, founded 1940 | cc0 1.0 | https://ids.si.edu/ids/deliveryService?id=NMAAHC-A2018_24_1_1_1ab_002 | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (4000, 2857) |
+| SP023 | SP023.jpg | ream of paper | Reams of paper | Library, Metropolitan State University | cc0 1.0 | https://live.staticflickr.com/2660/3905355288_a086e9507a_b.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (1024, 681) |
+| SP024 | SP024.jpg | notebook calendar | Notebook Notes | Kelly Jean | cc0 1.0 | https://cdn.stocksnap.io/img-thumbs/960w/GWHP8O7K1A.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (960, 640) |
+| SP025 | SP025.jpg | book pile | Metal desk lamp and books pile | freestocks.org | cc0 1.0 | https://live.staticflickr.com/1747/42381074432_33733f4667_b.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (683, 1024) |
+| SP026 | SP026.jpg | books on shelf | Old books on shelf | Wallboat | cc0 1.0 | https://live.staticflickr.com/4446/36772276304_2336519b9a_b.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (1023, 587) |
+| SP027 | SP027.jpg | dictionary book | Stack of dictionaries | freestocks.org | cc0 1.0 | https://live.staticflickr.com/671/23349605895_7511b11ba7_b.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (1024, 683) |
+| SP028 | SP028.jpg | reading journal | Reading Journal | Sandis Helvigs | cc0 1.0 | https://cdn.stocksnap.io/img-thumbs/960w/8NF969UKIR.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (960, 640) |
+| SP029 | SP029.jpg | poetry book | Handy Made Poetry Books in the Mail | cogdogblog | cc0 1.0 | https://live.staticflickr.com/65535/49986875456_98d5f4452b_b.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | JPEG (1024, 768) |
+| SP030 | SP030.jpg | business book | business book turned wooden table | None | cc0 1.0 | https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvdXB3azYyMDQ4Mjc1LXdpa2ltZWRpYS1pbWFnZS1rcDZhNGQzNy5qcGc.jpg | https://creativecommons.org/publicdomain/zero/1.0/ | WEBP (1024, 683) |

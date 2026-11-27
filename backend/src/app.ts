@@ -3,6 +3,7 @@ import { errorHandler } from './middlewares/error-handler.middleware'
 import { notFoundHandler } from './middlewares/not-found.middleware'
 import { adminDanhMucRouter } from './routes/admin-danh-muc.routes'
 import { adminSanPhamRouter } from './routes/admin-san-pham.routes'
+import { adminTaiKhoanRouter } from './routes/admin-tai-khoan.routes'
 import { authRouter } from './routes/auth.routes'
 import { danhMucRouter } from './routes/danh-muc.routes'
 import { sanPhamRouter } from './routes/san-pham.routes'
@@ -24,9 +25,10 @@ export function createApp() {
   // UC11 — công khai.
   app.use('/api/san-pham', sanPhamRouter)
   app.use('/api/danh-muc', danhMucRouter)
-  // UC15 — quản trị, chỉ ADMIN.
+  // UC15/UC16 — quản trị, chỉ ADMIN.
   app.use('/api/admin/danh-muc', adminDanhMucRouter)
   app.use('/api/admin/san-pham', adminSanPhamRouter)
+  app.use('/api/admin/tai-khoan', adminTaiKhoanRouter)
   // UC06/UC07 — nhập kho.
   app.use('/api/nhap-kho', nhapKhoRouter)
   // UC08 — kiểm kê.

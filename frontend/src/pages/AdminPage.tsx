@@ -1,5 +1,6 @@
-import { Alert, Card, Col, Row, Spin, Statistic, Typography } from 'antd'
+import { Alert, Card, Col, Row, Spin, Statistic, Tabs, Typography } from 'antd'
 import { useEffect, useState } from 'react'
+import { AdminTaiKhoan } from '../components/AdminTaiKhoan'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { ApiError } from '../services/api'
@@ -20,6 +21,7 @@ function countCategories(nodes: DanhMucNode[]): number {
 
 /** Trang quản trị: dùng số liệu thật từ các API đã có (không gọi API báo cáo mới). */
 export function AdminPage() {
+  const [tab, setTab] = useState('tong-quan')
   const [categories, setCategories] = useState<DanhMucNode[]>([])
   const [totalProducts, setTotalProducts] = useState(0)
   const [totalOrders, setTotalOrders] = useState(0)
@@ -95,61 +97,80 @@ export function AdminPage() {
         </Paragraph>
       </Card>
 
-      <Row gutter={[16, 16]}>
-        <Col xs={24} sm={8}>
-          <Card className="!border-line">
-            <Statistic
-              title="Tổng sản phẩm"
-              value={totalProducts}
-              prefix={<Icon name="package" className="mr-2 !text-primary" size={22} />}
-              valueStyle={{ color: '#171923', fontWeight: 700 }}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Card className="!border-line">
-            <Statistic
-              title="Tổng danh mục"
-              value={countCategories(categories)}
-              prefix={<Icon name="book" className="mr-2 !text-primary" size={22} />}
-              valueStyle={{ color: '#171923', fontWeight: 700 }}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Card className="!border-line">
-            <Statistic
-              title="Đơn hàng"
-              value={totalOrders}
-              prefix={<Icon name="receipt" className="mr-2 !text-primary" size={22} />}
-              valueStyle={{ color: '#171923', fontWeight: 700 }}
-            />
-          </Card>
-        </Col>
-      </Row>
+      <Tabs
+        activeKey={tab}
+        onChange={setTab}
+        items={[
+          {
+            key: 'tong-quan',
+            label: 'Tổng quan',
+            children: (
+              <div className="space-y-5">
+                <Row gutter={[16, 16]}>
+                  <Col xs={24} sm={8}>
+                    <Card className="!border-line">
+                      <Statistic
+                        title="Tổng sản phẩm"
+                        value={totalProducts}
+                        prefix={<Icon name="package" className="mr-2 !text-primary" size={22} />}
+                        valueStyle={{ color: '#171923', fontWeight: 700 }}
+                      />
+                    </Card>
+                  </Col>
+                  <Col xs={24} sm={8}>
+                    <Card className="!border-line">
+                      <Statistic
+                        title="Tổng danh mục"
+                        value={countCategories(categories)}
+                        prefix={<Icon name="book" className="mr-2 !text-primary" size={22} />}
+                        valueStyle={{ color: '#171923', fontWeight: 700 }}
+                      />
+                    </Card>
+                  </Col>
+                  <Col xs={24} sm={8}>
+                    <Card className="!border-line">
+                      <Statistic
+                        title="Đơn hàng"
+                        value={totalOrders}
+                        prefix={<Icon name="receipt" className="mr-2 !text-primary" size={22} />}
+                        valueStyle={{ color: '#171923', fontWeight: 700 }}
+                      />
+                    </Card>
+                  </Col>
+                </Row>
 
-      <Card className="!border-line" title={<span className="text-primary">Số sản phẩm theo danh mục</span>}>
-        {categoryStats.length === 0 ? (
-          <Text type="secondary">Chưa có danh mục để hiển thị.</Text>
-        ) : (
-          <div className="space-y-3">
-            {categoryStats.map((item) => (
-              <div key={item.tenDanhMuc}>
-                <div className="mb-1 flex justify-between text-sm">
-                  <span className="text-ink">{item.tenDanhMuc}</span>
-                  <span className="font-semibold text-primary">{item.total}</span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: `${Math.round((item.total / max) * 100)}%` }}
-                  />
-                </div>
+                <Card className="!border-line" title={<span className="text-primary">Số sản phẩm theo danh mục</span>}>
+                  {categoryStats.length === 0 ? (
+                    <Text type="secondary">Chưa có danh mục để hiển thị.</Text>
+                  ) : (
+                    <div className="space-y-3">
+                      {categoryStats.map((item) => (
+                        <div key={item.tenDanhMuc}>
+                          <div className="mb-1 flex justify-between text-sm">
+                            <span className="text-ink">{item.tenDanhMuc}</span>
+                            <span className="font-semibold text-primary">{item.total}</span>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
+                            <div
+                              className="h-full rounded-full bg-primary"
+                              style={{ width: `${Math.round((item.total / max) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
               </div>
-            ))}
-          </div>
-        )}
-      </Card>
+            ),
+          },
+          {
+            key: 'tai-khoan',
+            label: 'Tài khoản',
+            children: <AdminTaiKhoan />,
+          },
+        ]}
+      />
     </div>
   )
 }

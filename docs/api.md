@@ -68,6 +68,12 @@ Trích từ bảng phân công use case (spec 1.3.2) và RBAC (spec 2.8.3).
 | POST | `/api/admin/danh-muc` | `ADMIN` | ✓ xong (UC15) |
 | PATCH | `/api/admin/danh-muc/:id` | `ADMIN` | ✓ xong (UC15) |
 | POST | `/api/admin/san-pham` | `ADMIN` | ✓ xong (UC15) |
+| GET | `/api/admin/tai-khoan` | `ADMIN` | ✓ xong (UC16) |
+| POST | `/api/admin/tai-khoan` | `ADMIN` | ✓ xong (UC16) |
+| PATCH | `/api/admin/tai-khoan/:id` | `ADMIN` | ✓ xong (UC16) |
+| POST | `/api/admin/tai-khoan/:id/khoa` | `ADMIN` | ✓ xong (UC16) |
+| POST | `/api/admin/tai-khoan/:id/mo-khoa` | `ADMIN` | ✓ xong (UC16) |
+| POST | `/api/admin/tai-khoan/:id/reset-mat-khau` | `ADMIN` | ✓ xong (UC16) |
 | PATCH | `/api/admin/san-pham/:id` | `ADMIN` | ✓ xong (UC15) |
 | PUT | `/api/admin/san-pham/:id/thanh-phan` | `ADMIN` | ✓ xong (UC15) |
 | GET | `/api/nhap-kho` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC06) |
@@ -385,6 +391,28 @@ không được lưu trong CSDL, `tienKhachDua` và `tienThua` trả `null` khi 
 `id`, `maDh`, `trangThai`, `tongTien`, `diemSuDung`, `diemCong`, `khachHang`, `nhanVien`,
 `soDong`, `ngayTao`, `ngayThanhToan`. Thu ngân chỉ thấy đơn mình thu; `ADMIN` thấy mọi đơn.
 `pageSize` tối đa 60. Không có endpoint sửa/xóa đơn (`PATCH`/`DELETE` → `404`).
+
+### 3.11. Quản lý tài khoản & phân quyền (UC16)
+
+Chỉ `ADMIN`; middleware `authenticate` + `requireRole('ADMIN')`. Không trả `passwordHash` ở bất kỳ response nào.
+
+- `GET /api/admin/tai-khoan?page=&pageSize=&q=` → `200 { data, pagination }`.
+  Dòng gồm `id`, `username`, `vaiTro`, `trangThai`, `hoTen`, `email`, `sdt`, `maNv`, `ngayTao`.
+- `POST /api/admin/tai-khoan` — body `{ username, hoTen, email, vaiTro }` với `vaiTro` chỉ
+  `ADMIN | THU_NGAN | NHAN_VIEN_KHO` (không tạo role `NHAN_VIEN`, không cho gán `KHACH_HANG`).
+  Trùng username/email → `409`; email sai → `400`. Trả `201 { taiKhoan, matKhauTam }`.
+- `PATCH /api/admin/tai-khoan/:id` — body gồm một hoặc nhiều trường `{ hoTen, email, vaiTro }`; trùng email → `409`.
+  Đổi vai trò có hiệu lực từ lần đăng nhập tiếp theo (token cũ mang role cũ bị từ chối).
+- `POST /api/admin/tai-khoan/:id/khoa` / `/mo-khoa` → `200` tài khoản cập nhật;
+  có hộp thoại xác nhận ở giao diện. Tài khoản `BI_KHOA` đăng nhập bị từ chối `403 ACCOUNT_LOCKED`.
+- `POST /api/admin/tai-khoan/:id/reset-mat-khau` → `200 { maDh, matKhauTam }`; mật khẩu cũ hết hạn.
+
+**Mật khẩu tạm:** hệ thống tạo chuỗi ngẫu nhiên, hash bằng bcrypt trước khi lưu; giá trị gốc chỉ trả
+**một lần** trong response của `create`/`reset-mat-khau` để ADMIN bàn giao ngoài hệ thống.
+Không ghi log, không gửi email, không lưu plain text.
+
+**Bảo vệ Admin cuối cùng:** trong transaction, các tài khoản `ADMIN` đang `HOAT_DONG` được khóa
+(`SELECT ... FOR UPDATE`) trước khi đếm. Khóa hoặc hạ quyền làm không còn ADMIN hoạt động → `409`.
 
 ## 4. Endpoint theo thiết kế 3.10 — chưa cài đặt
 

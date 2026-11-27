@@ -29,6 +29,9 @@ export function orderStatusLabel(code: string): string {
   return ORDER_STATUS[code] ?? code
 }
 
+/** Các trạng thái thực tế của DonHang, dùng chung cho bộ lọc và badge. */
+export const ORDER_STATUS_OPTIONS = Object.entries(ORDER_STATUS).map(([value, label]) => ({ value, label }))
+
 export function paymentMethodLabel(code: string | null | undefined): string {
   return code ? (PAYMENT_METHOD[code] ?? code) : '—'
 }

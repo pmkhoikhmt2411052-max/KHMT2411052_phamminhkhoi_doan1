@@ -137,6 +137,9 @@ export const posService = {
     page?: number
     pageSize?: number
     maDh?: string
+    trangThai?: string
+    tuNgay?: string
+    denNgay?: string
   }): Promise<DonHangListResponse> =>
     apiFetch<DonHangListResponse>(`/api/pos/don-hang${toQuery(params)}`),
 
