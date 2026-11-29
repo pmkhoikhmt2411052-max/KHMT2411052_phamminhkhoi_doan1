@@ -1,9 +1,10 @@
-import { Avatar, Button, Layout, Tag, Tooltip } from 'antd'
+import { Avatar, Badge, Button, Layout, Tag, Tooltip } from 'antd'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Icon, type IconName } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { useAuth } from '../routes/AuthContext'
+import { useCart } from '../routes/CartContext'
 import { ROLES, ROLE_HOME, ROLE_LABELS, type Role } from '../services/auth.service'
 
 const { Header, Content, Sider, Footer } = Layout
@@ -43,6 +44,7 @@ const SIDEBAR_ITEMS: NavItem[] = [
 /** Khung chính theo mockup: header royal blue + sidebar royal blue thu gọn được. */
 export function AppLayout() {
   const { user, role, signOut } = useAuth()
+  const { soLuong: cartCount } = useCart()
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
   const displayName = user?.nhanVien?.hoTen ?? user?.khachHang?.hoTen ?? user?.taiKhoan.username ?? '—'
@@ -87,6 +89,15 @@ export function AppLayout() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
+          {role === ROLES.KHACH_HANG && (
+            <Tooltip title="Giỏ hàng">
+              <Link to="/gio-hang" className="inline-flex text-white" aria-label="Giỏ hàng">
+                <Badge count={cartCount} size="small">
+                  <Icon name="cart" size={18} />
+                </Badge>
+              </Link>
+            </Tooltip>
+          )}
           {role && (
             <Tag
               className="!hidden sm:!inline-block"

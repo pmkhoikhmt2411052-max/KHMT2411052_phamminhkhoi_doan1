@@ -1,9 +1,10 @@
-import { Avatar, Button, Layout, Space, Tag } from 'antd'
+import { Avatar, Badge, Button, Layout, Space, Tag, Tooltip } from 'antd'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { useAuth } from '../routes/AuthContext'
+import { useCart } from '../routes/CartContext'
 import { ROLE_LABELS, type Role } from '../services/auth.service'
 import { catalogService, type DanhMucNode } from '../services/catalog.service'
 
@@ -12,6 +13,7 @@ const { Header, Content, Footer } = Layout
 /** Khung công khai: header royal blue, mega menu danh mục lấy từ API, footer trắng. */
 export function PublicLayout() {
   const { status, user, role, signOut } = useAuth()
+  const { soLuong: cartCount } = useCart()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const sanPhamActive = pathname === '/san-pham' || pathname.startsWith('/san-pham/')
@@ -148,6 +150,15 @@ export function PublicLayout() {
         </nav>
 
         <Space size="small" className="ml-auto">
+          {status === 'authenticated' && role === 'KHACH_HANG' && (
+            <Tooltip title="Giỏ hàng">
+              <Link to="/gio-hang" className="inline-flex text-white" aria-label="Giỏ hàng">
+                <Badge count={cartCount} size="small">
+                  <Icon name="cart" size={18} />
+                </Badge>
+              </Link>
+            </Tooltip>
+          )}
           {status === 'authenticated' ? (
             <>
               {role && (

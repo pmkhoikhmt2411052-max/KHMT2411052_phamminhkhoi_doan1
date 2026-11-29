@@ -33,7 +33,7 @@ Trích từ bảng phân công use case (spec 1.3.2) và RBAC (spec 2.8.3).
 | UC09 | Duyệt phiếu kiểm kê | — | — | — | ✓ | Duyệt mới điều chỉnh tồn |
 | UC10 | Đăng ký / Đăng nhập | ✓ | — | — | — | Public: không cần token để lấy token |
 | UC11 | Tìm kiếm bộ truyện / combo | ✓ | — | — | — | `GET /products` public (spec 3.10) |
-| UC12 | Thêm vào giỏ hàng online | ✓ | — | — | — | — |
+| UC12 | Thêm vào giỏ hàng online | ✓ | — | — | — | `GET/POST /api/gio-hang` (xong) |
 | UC13 | Đặt trước (Pre-order) | ✓ | — | — | — | Không trừ tồn |
 | UC14 | Thanh toán đơn online | ✓ | — | — | — | VNPay sandbox |
 | UC15 | Quản lý danh mục hàng hóa | — | — | — | ✓ | — |
@@ -74,6 +74,12 @@ Trích từ bảng phân công use case (spec 1.3.2) và RBAC (spec 2.8.3).
 | POST | `/api/admin/tai-khoan/:id/khoa` | `ADMIN` | ✓ xong (UC16) |
 | POST | `/api/admin/tai-khoan/:id/mo-khoa` | `ADMIN` | ✓ xong (UC16) |
 | POST | `/api/admin/tai-khoan/:id/reset-mat-khau` | `ADMIN` | ✓ xong (UC16) |
+| GET | `/api/admin/bao-cao/doanh-thu` | `ADMIN` | ✓ xong (UC17) |
+| GET | `/api/gio-hang` | `KHACH_HANG` | ✓ xong (UC12) |
+| POST | `/api/gio-hang/chi-tiet` | `KHACH_HANG` | ✓ xong (UC12) |
+| PATCH | `/api/gio-hang/chi-tiet/:sanPhamId` | `KHACH_HANG` | ✓ xong (UC12) |
+| DELETE | `/api/gio-hang/chi-tiet/:sanPhamId` | `KHACH_HANG` | ✓ xong (UC12) |
+| DELETE | `/api/gio-hang` | `KHACH_HANG` | ✓ xong (UC12) |
 | PATCH | `/api/admin/san-pham/:id` | `ADMIN` | ✓ xong (UC15) |
 | PUT | `/api/admin/san-pham/:id/thanh-phan` | `ADMIN` | ✓ xong (UC15) |
 | GET | `/api/nhap-kho` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC06) |
@@ -413,6 +419,57 @@ Không ghi log, không gửi email, không lưu plain text.
 
 **Bảo vệ Admin cuối cùng:** trong transaction, các tài khoản `ADMIN` đang `HOAT_DONG` được khóa
 (`SELECT ... FOR UPDATE`) trước khi đếm. Khóa hoặc hạ quyền làm không còn ADMIN hoạt động → `409`.
+
+### 3.12. Báo cáo doanh thu (UC17)
+
+`GET /api/admin/bao-cao/doanh-thu?tuNgay=&denNgay=&kenhBan=&danhMucId=&nhomTheo=` — chỉ `ADMIN`.
+
+| Tham số | Bắt buộc | Giá trị |
+|---|---|---|
+| `tuNgay`, `denNgay` | có | ISO có offset; `tuNgay <= denNgay`; khoảng tối đa 366 ngày |
+| `kenhBan` | không | `ALL` (mặc định) / `POS` / `ONLINE` |
+| `danhMucId` | không | lấy danh mục đó **và toàn bộ danh mục con** |
+| `nhomTheo` | không | `DAY` (mặc định) / `WEEK` / `MONTH` (theo UTC+7) |
+
+Response gồm `summary` (`tongDoanhThu`, `tongSoDonHang`, `doanhThuPos`, `doanhThuOnline`, `coDuLieuOnline`),
+`timeSeries[]` (`thoiGian`, doanh thu POS/Online, `soDonHang`), `channels[]`, `categories[]`
+(`tenDanhMuc`, `soSanPham`, `soLuongBan`, `doanhThu`, `tyTrong`) và `filters` echo lại.
+
+**Nguyên tắc số liệu:** doanh thu lấy từ `DonHang.tongTien` (đã trừ voucher/điểm, cộng phí vận chuyển),
+không nhân số đơn với giá bán. Chỉ tính đơn `DA_THANH_TOAN` có `ThanhToan.trangThai = THANH_CONG`;
+đơn `DA_HUY`, `CHO_HOAN_TIEN`, `DA_HOAN_TIEN` bị loại. Mốc thời gian là `ngayThanhToan` (fallback `ngayTao`).
+Khi lọc danh mục, tiền của đơn được phân bổ theo tỷ lệ `ChiTietDonHang.thanhTien / SUM(thanhTien)` của đơn,
+không cộng cả đơn vào từng danh mục. Số liệu nhóm theo múi giờ `Asia/Ho_Chi_Minh`.
+
+**Khoảng trống dữ liệu:** schema đã có `DonHang.kenhBan = ONLINE`, nhưng UC12–UC14 (đặt hàng/giỏ hàng/thanh toán online)
+chưa được triển khai và CSDL kiểm thử hiện không có đơn ONLINE. API vì thế trả `doanhThuOnline = "0.00"`,
+`coDuLieuOnline = false` và `channels` chỉ chứa POS có dữ liệu — **không tạo doanh thu Online giả**.
+
+### 3.13. Giỏ hàng online (UC12)
+
+Chỉ `KHACH_HANG` đã đăng nhập (`authenticate` + `requireRole('KHACH_HANG')`). Không token → `401`,
+vai trò khác → `403`.
+
+- `GET /api/gio-hang` → `200 { data, tongTien, tongSoLuong }`. Khi chưa có giỏ trả mảng rỗng,
+  `tongTien = "0.00"`, `tongSoLuong = 0` và **không tạo row** `GioHang`.
+- `POST /api/gio-hang/chi-tiet` — body `{ sanPhamId, soLuong }` (strict; `soLuong` nguyên dương, tối đa 9999).
+  Cộng dồn nếu sản phẩm đã có; kiểm tra tổng số lượng sau cộng dồn không vượt tồn → `409 INSUFFICIENT_STOCK`
+  kèm `error.details.soLuongTon` và `soLuongYeuCau`.
+- `PATCH /api/gio-hang/chi-tiet/:sanPhamId` — body `{ soLuong }`; `DELETE` cùng path xóa một dòng.
+  `404` nếu không có dòng của chính khách đó.
+- `DELETE /api/gio-hang` — xóa toàn bộ dòng, giữ row `GioHang`.
+
+Mỗi dòng trả `sanPhamId`, `maSp`, `tenSp`, `soLuong`, `donGia`, `thanhTien`, `duTon`, `khongConBan`.
+`ChiTietGioHang` **không lưu giá**: `donGia` lấy từ `SanPham.giaBan` hiện tại, `thanhTien = donGia × soLuong`,
+tiền trả chuỗi 2 chữ số. `duTon = soLuongTon >= soLuong`; `khongConBan = true` nếu SP ngừng bán hoặc
+danh mục bị ẩn sau khi đã thêm. Chỉ thêm SP `DANG_BAN` thuộc danh mục `HOAT_DONG`.
+
+**Tạo giỏ đồng thời:** `INSERT ... ON CONFLICT ("khach_hang_id") DO NOTHING` rồi
+`SELECT ... FOR UPDATE` dòng `GioHang` trong transaction; upsert theo khóa ghép
+`(gio_hang_id, san_pham_id)` → hai request cùng lúc vẫn chỉ một dòng, không lỗi 500.
+
+**Hồ sơ khách:** nếu tài khoản `KHACH_HANG` không có bản ghi `KhachHang` (`tai_khoan_id`), API trả
+`404 KHACH_HANG_PROFILE_NOT_FOUND` thay vì lỗi CSDL.
 
 ## 4. Endpoint theo thiết kế 3.10 — chưa cài đặt
 

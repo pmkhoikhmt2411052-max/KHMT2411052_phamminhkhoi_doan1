@@ -2,6 +2,7 @@ import { Alert, Button, Card, Descriptions, Empty, Spin, Tag, Typography } from 
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { SanPhamImage } from '../components/SanPhamImage'
+import { ThemVaoGio } from '../components/ThemVaoGio'
 import { ApiError } from '../services/api'
 import { catalogService, tenLoaiSanPham, type SanPhamChiTietDto } from '../services/catalog.service'
 import { formatMoneyWhole } from '../utils/money'
@@ -114,6 +115,11 @@ export function SanPhamChiTietPage() {
             </div>
 
             <div className="text-3xl font-semibold text-primary">{formatMoneyWhole(product.giaBan)}</div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <ThemVaoGio sanPhamId={product.id} disabled={!product.conHang} />
+              {!product.conHang && <Tag color="red">Hết hàng</Tag>}
+            </div>
 
             <Descriptions column={1} size="small" bordered>
               <Descriptions.Item label="Mã sản phẩm">{product.maSp}</Descriptions.Item>

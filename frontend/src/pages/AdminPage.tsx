@@ -1,5 +1,6 @@
 import { Alert, Card, Col, Row, Spin, Statistic, Tabs, Typography } from 'antd'
 import { useEffect, useState } from 'react'
+import { AdminBaoCao } from '../components/AdminBaoCao'
 import { AdminTaiKhoan } from '../components/AdminTaiKhoan'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
@@ -168,6 +169,11 @@ export function AdminPage() {
             key: 'tai-khoan',
             label: 'Tài khoản',
             children: <AdminTaiKhoan />,
+          },
+          {
+            key: 'bao-cao',
+            label: 'Báo cáo',
+            children: <AdminBaoCao />,
           },
         ]}
       />

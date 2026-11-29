@@ -4,6 +4,8 @@ import { notFoundHandler } from './middlewares/not-found.middleware'
 import { adminDanhMucRouter } from './routes/admin-danh-muc.routes'
 import { adminSanPhamRouter } from './routes/admin-san-pham.routes'
 import { adminTaiKhoanRouter } from './routes/admin-tai-khoan.routes'
+import { baoCaoRouter } from './routes/bao-cao.routes'
+import { gioHangRouter } from './routes/gio-hang.routes'
 import { authRouter } from './routes/auth.routes'
 import { danhMucRouter } from './routes/danh-muc.routes'
 import { sanPhamRouter } from './routes/san-pham.routes'
@@ -25,10 +27,14 @@ export function createApp() {
   // UC11 — công khai.
   app.use('/api/san-pham', sanPhamRouter)
   app.use('/api/danh-muc', danhMucRouter)
+  // UC12 — giỏ hàng online, chỉ KHACH_HANG.
+  app.use('/api/gio-hang', gioHangRouter)
   // UC15/UC16 — quản trị, chỉ ADMIN.
   app.use('/api/admin/danh-muc', adminDanhMucRouter)
   app.use('/api/admin/san-pham', adminSanPhamRouter)
   app.use('/api/admin/tai-khoan', adminTaiKhoanRouter)
+  // UC17 — báo cáo doanh thu, chỉ ADMIN.
+  app.use('/api/admin/bao-cao', baoCaoRouter)
   // UC06/UC07 — nhập kho.
   app.use('/api/nhap-kho', nhapKhoRouter)
   // UC08 — kiểm kê.

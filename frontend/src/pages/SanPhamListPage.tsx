@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Icon } from '../components/Icon'
 import { SanPhamImage } from '../components/SanPhamImage'
+import { ThemVaoGio } from '../components/ThemVaoGio'
 import { ApiError } from '../services/api'
 import {
   catalogService,
@@ -252,6 +253,9 @@ export function SanPhamListPage() {
                         </div>
                       }
                     />
+                    <div className="mt-3 flex justify-end">
+                      <ThemVaoGio sanPhamId={product.id} disabled={!product.conHang} size="small" />
+                    </div>
                   </Card>
                 ))}
               </div>

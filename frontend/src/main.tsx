@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { AuthProvider } from './routes/AuthContext'
+import { CartProvider } from './routes/CartContext'
 import { AppRoutes } from './routes'
 import './index.css'
 
@@ -54,7 +55,9 @@ createRoot(rootElement).render(
       <AntdApp>
         <BrowserRouter>
           <AuthProvider>
-            <AppRoutes />
+            <CartProvider>
+              <AppRoutes />
+            </CartProvider>
           </AuthProvider>
         </BrowserRouter>
       </AntdApp>

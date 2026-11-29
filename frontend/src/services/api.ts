@@ -19,13 +19,21 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly issues: ApiIssue[]
+  readonly details?: Record<string, unknown>
 
-  constructor(status: number, code: string, message: string, issues: ApiIssue[] = []) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    issues: ApiIssue[] = [],
+    details?: Record<string, unknown>,
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.issues = issues
+    this.details = details
   }
 }
 
@@ -86,6 +94,7 @@ export function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
           error.code ?? 'HTTP_ERROR',
           error.message ?? `Yêu cầu thất bại (${response.status})`,
           Array.isArray(error.issues) ? error.issues : [],
+          error.details as Record<string, unknown> | undefined,
         )
       }
       return payload as T

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from '../layouts/AppLayout'
 import { AdminPage } from '../pages/AdminPage'
 import { ForbiddenPage } from '../pages/ForbiddenPage'
+import { GioHangPage } from '../pages/GioHangPage'
 import { HomePage } from '../pages/HomePage'
 import { KhoPage } from '../pages/KhoPage'
 import { LoginPage } from '../pages/LoginPage'
@@ -54,6 +55,7 @@ export function AppRoutes() {
         }
       >
         <Route path="/" element={<HomePage />} />
+        <Route path="/gio-hang" element={<GioHangPage />} />
       </Route>
       <Route element={<RequireAuth allow={POS_ROLES}><AppLayout /></RequireAuth>}>
         <Route path="/pos" element={<PosPage />} />
