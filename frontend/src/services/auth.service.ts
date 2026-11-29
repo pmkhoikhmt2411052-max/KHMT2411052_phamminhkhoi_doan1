@@ -50,6 +50,16 @@ export interface RegisterInput {
   sdt?: string
 }
 
+export interface MessageResponse {
+  message: string
+}
+
+export interface DatLaiMatKhauInput {
+  token: string
+  matKhauMoi: string
+  xacNhatMatKhauMoi: string
+}
+
 function persist(token: string): void {
   saveToken(token)
 }
@@ -77,6 +87,19 @@ export const authService = {
 
   /** Xác thực lại khi load ứng dụng và sau khi đăng nhập/đăng ký. */
   toi: (): Promise<MeResponse> => apiFetch<MeResponse>('/api/auth/toi'),
+
+  /** Luôn trả cùng một thông báo chung, bất kể email có tồn tại hay không. */
+  quenMatKhau: (email: string): Promise<MessageResponse> =>
+    apiFetch<MessageResponse>('/api/auth/quen-mat-khau', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  datLaiMatKhau: (input: DatLaiMatKhauInput): Promise<MessageResponse> =>
+    apiFetch<MessageResponse>('/api/auth/dat-lai-mat-khau', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
 
   dangXuat: (): void => clearToken(),
 }

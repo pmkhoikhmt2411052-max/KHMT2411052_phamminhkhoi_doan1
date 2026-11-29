@@ -17,6 +17,13 @@ export const minLengthRule = (label: string, min: number) => ({
       : fail(`${label} phải có ít nhất ${min} ký tự`)) as Validator,
 })
 
+export const maxLengthRule = (label: string, max: number) => ({
+  validator: ((_rule, value) =>
+    typeof value === 'string' && value.length <= max
+      ? ok()
+      : fail(`${label} tối đa ${max} ký tự`)) as Validator,
+})
+
 export const emailRule = () => ({
   validator: ((_rule, value) => {
     if (value === undefined || value === null || String(value).trim() === '') return ok()

@@ -56,3 +56,34 @@ export const loginSchema = z.preprocess(
 
 export type RegisterInput = z.infer<typeof registerSchema>
 export type LoginInput = z.infer<typeof loginSchema>
+
+/** Quên mật khẩu: chỉ nhận email đã chuẩn hóa, không nhận định danh khác. */
+export const quenMatKhauSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .email('Email không hợp lệ')
+      .max(255, 'Email tối đa 255 ký tự')
+      .transform((value) => value.toLowerCase()),
+  })
+  .strict()
+
+/** Đặt lại mật khẩu: cùng chính sách 8–72 ký tự với đăng ký. */
+export const datLaiMatKhauSchema = z
+  .object({
+    token: z.string().trim().min(1, 'Thiếu mã đặt lại mật khẩu').max(512),
+    matKhauMoi: z
+      .string()
+      .min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự')
+      .max(72, 'Mật khẩu mới tối đa 72 ký tự'),
+    xacNhatMatKhauMoi: z.string().optional(),
+  })
+  .strict()
+  .refine((data) => !data.xacNhatMatKhauMoi || data.xacNhatMatKhauMoi === data.matKhauMoi, {
+    message: 'Mật khẩu xác nhận không khớp',
+    path: ['xacNhatMatKhauMoi'],
+  })
+
+export type QuenMatKhauInput = z.infer<typeof quenMatKhauSchema>
+export type DatLaiMatKhauInput = z.infer<typeof datLaiMatKhauSchema>

@@ -87,6 +87,11 @@ export function LoginPage() {
             <Button type="primary" htmlType="submit" size="large" block className="!mt-1">
               Đăng nhập
             </Button>
+            <div className="mt-3 text-center text-sm">
+              <Link to="/quen-mat-khau" className="font-medium text-primary hover:text-primary-hover">
+                Quên mật khẩu?
+              </Link>
+            </div>
           </Form>
 
           <div className="mt-4 text-center text-sm text-muted">

@@ -1,2 +1,5 @@
 postman/
 .postman/
+
+# Nhật ký thư ở chế độ MAIL_TRANSPORT=log (chứa nội dung thư, không commit).
+backend/tmp/

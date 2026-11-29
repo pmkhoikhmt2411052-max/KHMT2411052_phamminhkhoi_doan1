@@ -128,13 +128,28 @@ Trích từ bảng phân công use case (spec 1.3.2) và RBAC (spec 2.8.3).
   Body: `{ "dinhDanh": "khach01 | email | sdt", "matKhau": "..." }`.
   Khách: username/email/sdt; nhân viên: username. → `200 { token, taiKhoan, khachHang? | nhanVien? }`.
 - `GET /api/auth/toi` — Header `Authorization: Bearer <token>` → `200 { taiKhoan, khachHang? | nhanVien? }`.
+- `POST /api/auth/quen-mat-khau` — Body `{ "email": "a@example.com" }` (strict).
+  Luôn `200 { "message": "..." }` với **một thông báo chung** cho mọi email, dù tài khoản có tồn tại,
+  đang bị khóa hay là nhân viên/admin. Chỉ tài khoản `KHACH_HANG` đang `HOAT_DONG` và có email
+  mới được cấp token; token gửi qua `MailService`, liên kết `{FRONTEND_URL}/dat-lai-mat-khau?token=...`,
+  hết hạn sau 15 phút. DB chỉ lưu băm SHA-256 của token (bảng `MatKhauDatLai`).
+- `POST /api/auth/dat-lai-mat-khau` — Body
+  `{ "token": "...", "matKhauMoi": "...", "xacNhatMatKhauMoi": "..." }` (strict; xác nhận là tùy chọn
+  nhưng nếu có phải khớp). Mật khẩu mới 8–72 ký tự, bcrypt cost 12. → `200 { "message": "..." }`.
+  Token sai/hết hạn/đã dùng/tài khoản bị khóa → `400 { error: { code: "INVALID_RESET_TOKEN",
+  message: "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn." } }` (cùng một thông báo).
+  Dùng token và đổi mật khẩu trong **một** transaction; token cũ bị vô hiệu hóa. Không tự mở khóa tài khoản.
 
 **Bảo mật xác thực:**
 
 - JWT ký HS256; khi xác minh chỉ chấp nhận đúng `algorithms: ['HS256']`.
 - Sai tài khoản và sai mật khẩu dùng **một** thông báo: `Tên đăng nhập hoặc mật khẩu không đúng` (`401`).
 - Tài khoản `BI_KHOA` → `403` **chỉ sau khi mật khẩu đã đúng**; nếu mật khẩu sai thì vẫn trả `401` chung.
-- Không endpoint nào trả `password_hash`.
+- Không endpoint nào trả `password_hash`, token đặt lại hoặc liên kết chứa token.
+- Quên/đặt lại mật khẩu: giới hạn theo IP/email đã chuẩn hóa và tối đa 3 token/giờ/tài khoản
+  (đếm trong CSDL). Phản hồi luôn là thông báo chung để không dò được email/tài khoản.
+- `MAIL_TRANSPORT=log` chỉ cho phát triển/test; production phải dùng SMTP. Lỗi gửi thư không làm
+  thay đổi mật khẩu và không trả chi tiết SMTP trong API/log.
 
 ### 3.2. Danh mục & sản phẩm công khai (UC11)
 

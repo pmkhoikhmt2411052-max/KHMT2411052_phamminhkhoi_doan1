@@ -2,6 +2,7 @@ import { Spin } from 'antd'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from '../layouts/AppLayout'
 import { AdminPage } from '../pages/AdminPage'
+import { DatLaiMatKhauPage } from '../pages/DatLaiMatKhauPage'
 import { DatTruocPage } from '../pages/DatTruocPage'
 import { ForbiddenPage } from '../pages/ForbiddenPage'
 import { GioHangPage } from '../pages/GioHangPage'
@@ -11,6 +12,7 @@ import { KhoPage } from '../pages/KhoPage'
 import { LoginPage } from '../pages/LoginPage'
 import { OrdersPage } from '../pages/OrdersPage'
 import { PosPage } from '../pages/PosPage'
+import { QuenMatKhauPage } from '../pages/QuenMatKhauPage'
 import { RegisterPage } from '../pages/RegisterPage'
 import { SanPhamChiTietPage } from '../pages/SanPhamChiTietPage'
 import { ThanhToanPage } from '../pages/ThanhToanPage'
@@ -38,6 +40,9 @@ export function AppRoutes() {
     <Routes>
       <Route path="/dang-nhap" element={<LoginPage />} />
       <Route path="/dang-ky" element={<RegisterPage />} />
+      {/* Quên/đặt lại mật khẩu — public, không yêu cầu đăng nhập. */}
+      <Route path="/quen-mat-khau" element={<QuenMatKhauPage />} />
+      <Route path="/dat-lai-mat-khau" element={<DatLaiMatKhauPage />} />
       <Route path="/login" element={<Navigate to="/dang-nhap" replace />} />
       <Route path="/khong-co-quyen" element={<ForbiddenPage />} />
 

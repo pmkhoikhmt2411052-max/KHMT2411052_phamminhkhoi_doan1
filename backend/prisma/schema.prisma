@@ -1,5 +1,5 @@
 // Schema Prisma — Hệ thống nhà sách BookMark
-// Nguồn: docs/database-design.md (22 bảng, 19 enum).
+// Nguồn: docs/database-design.md (23 bảng, 19 enum).
 // Quy ước:
 // - Bảng nghiệp vụ dùng UUID; VaiTro, DanhMuc, NhaCungCap dùng INT.
 // - Tên cột snake_case qua @map; tên bảng giữ đúng tên model theo tài liệu.
@@ -40,9 +40,10 @@ model TaiKhoan {
   ngayTao         DateTime          @default(now()) @map("ngay_tao")
   ngayCapNhat     DateTime          @updatedAt @map("ngay_cap_nhat")
 
-  vaiTro    VaiTro     @relation(fields: [vaiTroId], references: [vaiTroId], onDelete: Restrict)
-  nhanVien  NhanVien?
-  khachHang KhachHang?
+  vaiTro          VaiTro            @relation(fields: [vaiTroId], references: [vaiTroId], onDelete: Restrict)
+  nhanVien        NhanVien?
+  khachHang       KhachHang?
+  matKhauDatLais  MatKhauDatLai[]
 }
 
 model NhanVien {
@@ -83,6 +84,20 @@ model KhachHang {
   voucherLuotDungs VoucherLuotDung[]
   donDatTruocs     DonDatTruoc[]
   lichSuDiems      LichSuDiem[]
+}
+
+/// Token đặt lại mật khẩu một lần; chỉ lưu băm SHA-256, không lưu token nguyên văn.
+model MatKhauDatLai {
+  id         String    @id @default(uuid()) @db.Uuid
+  taiKhoanId String    @map("tai_khoan_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  ngayTao    DateTime  @default(now()) @map("ngay_tao")
+  ngayHetHan DateTime  @map("ngay_het_han")
+  ngaySuDung DateTime? @map("ngay_su_dung")
+
+  taiKhoan TaiKhoan @relation(fields: [taiKhoanId], references: [id], onDelete: Restrict)
+
+  @@index([taiKhoanId, ngayTao])
 }
 
 // ============================================================

@@ -31,6 +31,7 @@ export async function cleanDb(): Promise<void> {
   await prisma.phieuKiemKe.deleteMany()
   await prisma.chiTietPhieuNhap.deleteMany()
   await prisma.phieuNhapKho.deleteMany()
+  await prisma.matKhauDatLai.deleteMany()
   await prisma.khachHang.deleteMany()
   await prisma.nhanVien.deleteMany()
   await prisma.taiKhoan.deleteMany()

@@ -6,7 +6,7 @@
 
 ## 0. Quy ước chung
 
-- Tổng cộng **22 bảng**, chia 5 nhóm.
+- Tổng cộng **23 bảng**, chia 5 nhóm.
 - Bảng nghiệp vụ dùng **UUID**; ba bảng danh mục nhỏ dùng **INT**: `VaiTro`, `DanhMuc`, `NhaCungCap`.
 - `TaiKhoan` chỉ giữ thông tin đăng nhập; `NhanVien` và `KhachHang` là hồ sơ nghiệp vụ tương ứng.
 - Khách mua tại quầy có thể có `KhachHang` mà không cần `TaiKhoan`.
@@ -28,6 +28,7 @@
 | `TaiKhoan` | `id` UUID | `vai_tro_id` → `VaiTro` | `username` | `password_hash`, `trang_thai`, `lan_dang_nhap_cuoi`, `ngay_tao`, `ngay_cap_nhat` |
 | `NhanVien` | `id` UUID | `tai_khoan_id` → `TaiKhoan` | `tai_khoan_id`, `ma_nv`, `email`*, `sdt`* | `ho_ten`, `ngay_vao_lam`, `trang_thai`, `ngay_tao` |
 | `KhachHang` | `id` UUID | `tai_khoan_id` → `TaiKhoan` (nullable) | `tai_khoan_id`*, `sdt`*, `email`* | `ho_ten`, `diem_tich_luy`, `dia_chi_mac_dinh`, `trang_thai`, `ngay_tao` |
+| `MatKhauDatLai` | `id` UUID | `tai_khoan_id` → `TaiKhoan` | `token_hash` | `ngay_tao`, `ngay_het_han`, `ngay_su_dung` (nullable) |
 
 `UK*` = unique khi giá trị khác `NULL`.
 
@@ -61,7 +62,18 @@ Thực hiện ở **service**, trong cùng transaction:
 VAI_TRO     1 ─── n     TAI_KHOAN
 TAI_KHOAN   1 ─── 0..1  NHAN_VIEN
 TAI_KHOAN   1 ─── 0..1  KHACH_HANG
+TAI_KHOAN   1 ─── n     MAT_KHAU_DAT_LAI
 ```
+
+## 1.5. Đặt lại mật khẩu qua email (không tạo UC mới)
+
+- Chỉ áp dụng cho `TaiKhoan` có `VaiTro.ma_vai_tro = KHACH_HANG`, hồ sơ `KhachHang` đang
+  `HOAT_DONG` và có email. Nhân viên/admin dùng luồng UC16; tài khoản `BI_KHOA` không được cấp token.
+- Sinh 32 byte ngẫu nhiên; chỉ lưu `SHA-256(token)` tại `token_hash` (unique), không lưu token nguyên văn.
+- `ngay_het_han = ngay_tao + 15 phút`; `ngay_su_dung` nullable đánh dấu token đã dùng/bị vô hiệu.
+- Tối đa 3 token trong 1 giờ cho mỗi tài khoản; khi cấp token mới, mọi token chưa dùng của tài khoản
+  bị đánh dấu `ngay_su_dung` trong cùng transaction.
+- Không đổi `trang_thai` của `TaiKhoan`/`KhachHang` khi yêu cầu hay khi đặt lại mật khẩu.
 
 ---
 
@@ -377,6 +389,14 @@ Ký hiệu: `||` = đúng 1, `o|` = 0 hoặc 1, `o{` = 0 hoặc nhiều.
 - `ChiTietGioHang` không lưu giá; giá hiển thị lấy từ `SanPham.gia_ban`, chỉ chốt khi tạo `ChiTietDonHang`.
 - `ThanhPhanCombo`: `combo_id <> san_pham_id`, `so_luong > 0`.
 
+### Đặt lại mật khẩu
+
+- `MatKhauDatLai.token_hash` là unique; chỉ lưu băm SHA-256, không lưu token nguyên văn.
+- `ngay_het_han > ngay_tao`; token hợp lệ khi `ngay_su_dung IS NULL` và `now <= ngay_het_han`.
+- Tối đa 3 bản ghi trong 1 giờ cho mỗi `tai_khoan_id` (đếm trong CSDL, có khóa dòng tài khoản).
+- Khi cấp token mới hoặc đặt lại thành công, mọi token chưa dùng khác của tài khoản được gán `ngay_su_dung`.
+- Xác minh token, đổi `password_hash` (bcrypt cost 12) và đánh dấu dùng trong **một** transaction.
+
 ### Đơn hàng và thanh toán
 
 - `DonHang.tong_tien = tien_hang - tien_giam_voucher - tien_giam_diem + phi_van_chuyen >= 0`.
@@ -489,6 +509,7 @@ ALTER TABLE "PhieuKiemKe"
 - `LichSuDiem_khach_hang_id_ngay_tao_idx` — `LichSuDiem(khach_hang_id, ngay_tao)`.
 - `DonDatTruoc_san_pham_id_trang_thai_idx` — `DonDatTruoc(san_pham_id, trang_thai)`.
 - `Voucher_trang_thai_ngay_ket_thuc_idx` — `Voucher(trang_thai, ngay_ket_thuc)`.
+- `MatKhauDatLai_tai_khoan_id_ngay_tao_idx` — `MatKhauDatLai(tai_khoan_id, ngay_tao)`.
 
 ### 4.5.6. Extension
 
@@ -524,6 +545,7 @@ Chỉ dùng cho dữ liệu tạm:
 - `PhieuKiemKe` → `DanhMuc`, `NhanVien` (người lập/người duyệt).
 - `KhachHang` → `TaiKhoan`.
 - `NhanVien` → `TaiKhoan`.
+- `MatKhauDatLai` → `TaiKhoan`.
 - `TaiKhoan` → `VaiTro`.
 - `SanPham` → `DanhMuc`, `NhaCungCap`.
 

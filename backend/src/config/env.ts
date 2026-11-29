@@ -23,6 +23,22 @@ const envSchema = z.object({
   VNPAY_HASH_SECRET: z.string().default(''),
   VNPAY_RETURN_URL: z.string().default(''),
   FRONTEND_URL: z.string().default('http://localhost:5173'),
+  // Dịch vụ gửi thư — mặc định ghi nội dung thư ra console và tệp tạm, không gửi thật.
+  MAIL_TRANSPORT: z.enum(['log', 'smtp']).default('log'),
+  SMTP_HOST: z.string().min(1).default('localhost'),
+  SMTP_PORT: z.coerce.number().int().positive().max(65535).default(587),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  MAIL_FROM: z.string().min(1).default('BookMark <no-reply@localhost>'),
+}).superRefine((data, ctx) => {
+  // Chế độ log chỉ để phát triển/test; production phải dùng SMTP thật.
+  if (data.NODE_ENV === 'production' && data.MAIL_TRANSPORT === 'log') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['MAIL_TRANSPORT'],
+      message: 'Không cho phép MAIL_TRANSPORT=log trong production; hãy cấu hình SMTP',
+    })
+  }
 })
 
 const parsed = envSchema.safeParse(process.env)
