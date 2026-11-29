@@ -17,6 +17,10 @@ export type IconName =
   | 'phone'
   | 'package'
   | 'chevron'
+  | 'bookOpen'
+  | 'pen'
+  | 'layers'
+  | 'gift'
 
 const PATHS: Record<IconName, ReactNode> = {
   home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
@@ -80,16 +84,42 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   chevron: <path d="m9 6 6 6-6 6" />,
+  bookOpen: (
+    <>
+      <path d="M12 6.5C9.7 4.9 6.6 4.4 3.5 5.2v13c3.1-.8 6.2-.3 8.5 1.3 2.3-1.6 5.4-2.1 8.5-1.3v-13c-3.1-.8-6.2-.3-8.5 1.3Z" />
+      <path d="M12 6.5V19.5" />
+    </>
+  ),
+  pen: (
+    <>
+      <path d="m4 20 4.6-1 10.2-10.2a2.1 2.1 0 0 0-3-3L5.6 16 4 20Z" />
+      <path d="m14.8 6.8 2.4 2.4" />
+    </>
+  ),
+  layers: (
+    <>
+      <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+      <path d="m3 12 9 5 9-5M3 16l9 5 9-5" />
+    </>
+  ),
+  gift: (
+    <>
+      <path d="M4 10h16v10H4V10ZM3 7h18v3H3V7ZM12 7v13" />
+      <path d="M12 7S9.5 3.5 7.5 4.5 9 7 12 7ZM12 7s2.5-3.5 4.5-2.5S15 7 12 7Z" />
+    </>
+  ),
 }
 
 interface IconProps {
   name: IconName
   className?: string
   size?: number
+  /** Nét mảnh hơn cho sidebar; mặc định giữ nguyên các icon hiện có. */
+  strokeWidth?: number
 }
 
 /** Icon SVG nội bộ, dùng currentColor — không thêm thư viện icon nào. */
-export function Icon({ name, className = '', size = 18 }: IconProps) {
+export function Icon({ name, className = '', size = 18, strokeWidth = 1.8 }: IconProps) {
   return (
     <svg
       width={size}
@@ -97,7 +127,7 @@ export function Icon({ name, className = '', size = 18 }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}

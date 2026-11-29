@@ -2,7 +2,7 @@ import { Alert, Card, Col, Row, Spin, Statistic, Tabs, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { AdminBaoCao } from '../components/AdminBaoCao'
 import { AdminTaiKhoan } from '../components/AdminTaiKhoan'
-import { Icon } from '../components/Icon'
+import { Icon, type IconName } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { ApiError } from '../services/api'
 import { catalogService, type DanhMucNode } from '../services/catalog.service'
@@ -18,6 +18,16 @@ interface CategoryStat {
 /** API /danh-muc trả cây: đếm cả danh mục cha và con đang hoạt động. */
 function countCategories(nodes: DanhMucNode[]): number {
   return nodes.reduce((total, node) => total + 1 + countCategories(node.con), 0)
+}
+
+/** Chọn icon 2D phẳng cho từng nhóm danh mục (chỉ thuần trình bày). */
+function categoryIcon(name: string): IconName {
+  const key = name.toLowerCase()
+  if (/combo|ưu đãi|khuyến mãi/.test(key)) return 'gift'
+  if (/bộ|tập|series/.test(key)) return 'layers'
+  if (/học tập|văn phòng|dụng cụ/.test(key)) return 'pen'
+  if (/truyện|comic|manga/.test(key)) return 'bookOpen'
+  return 'book'
 }
 
 /** Trang quản trị: dùng số liệu thật từ các API đã có (không gọi API báo cáo mới). */
@@ -82,23 +92,24 @@ export function AdminPage() {
   const max = Math.max(1, ...categoryStats.map((item) => item.total))
 
   return (
-    <div className="space-y-5">
-      <Card className="!border-line">
-        <div className="mb-4 flex items-center gap-3">
-          <Logo className="h-12" />
+    <div className="admin-dashboard space-y-6">
+      <Card className="admin-intro-card !border-line">
+        <div className="flex items-center gap-3">
+          <Logo className="h-10" />
           <div>
-            <Title level={2} className="!mb-0 !text-primary">
+            <Title level={2} className="!mb-1 !text-[26px] !font-bold !text-primary">
               Quản trị hệ thống
             </Title>
             <Text type="secondary">Quản lý toàn bộ hệ thống BookMark</Text>
           </div>
         </div>
-        <Paragraph type="secondary" className="!mb-0">
+        <Paragraph type="secondary" className="!mb-0 !mt-3 !text-sm">
           Tổng quan số liệu sản phẩm, danh mục và đơn hàng POS trong hệ thống BookMark.
         </Paragraph>
       </Card>
 
       <Tabs
+        className="admin-tabs"
         activeKey={tab}
         onChange={setTab}
         items={[
@@ -109,51 +120,70 @@ export function AdminPage() {
               <div className="space-y-5">
                 <Row gutter={[16, 16]}>
                   <Col xs={24} sm={8}>
-                    <Card className="!border-line">
+                    <Card className="admin-stat-card !border-line">
+                      <Icon name="package" size={17} className="admin-stat-icon absolute right-5 top-5" />
                       <Statistic
                         title="Tổng sản phẩm"
                         value={totalProducts}
-                        prefix={<Icon name="package" className="mr-2 !text-primary" size={22} />}
                         valueStyle={{ color: '#171923', fontWeight: 700 }}
                       />
+                      <span className="admin-status">
+                        <span className="admin-status-dot" />
+                        Đang hoạt động
+                      </span>
                     </Card>
                   </Col>
                   <Col xs={24} sm={8}>
-                    <Card className="!border-line">
+                    <Card className="admin-stat-card !border-line">
+                      <Icon name="book" size={17} className="admin-stat-icon absolute right-5 top-5" />
                       <Statistic
                         title="Tổng danh mục"
                         value={countCategories(categories)}
-                        prefix={<Icon name="book" className="mr-2 !text-primary" size={22} />}
                         valueStyle={{ color: '#171923', fontWeight: 700 }}
                       />
+                      <span className="admin-status">
+                        <span className="admin-status-dot" />
+                        Mới cập nhật
+                      </span>
                     </Card>
                   </Col>
                   <Col xs={24} sm={8}>
-                    <Card className="!border-line">
+                    <Card className="admin-stat-card !border-line">
+                      <Icon name="receipt" size={17} className="admin-stat-icon absolute right-5 top-5" />
                       <Statistic
                         title="Đơn hàng"
                         value={totalOrders}
-                        prefix={<Icon name="receipt" className="mr-2 !text-primary" size={22} />}
                         valueStyle={{ color: '#171923', fontWeight: 700 }}
                       />
+                      <span className="admin-status">
+                        <span className="admin-status-dot" />
+                        Đang hoạt động
+                      </span>
                     </Card>
                   </Col>
                 </Row>
 
-                <Card className="!border-line" title={<span className="text-primary">Số sản phẩm theo danh mục</span>}>
+                <Card
+                  className="admin-panel-card !border-line"
+                  title={<span className="text-base font-semibold text-primary">Số sản phẩm theo danh mục</span>}
+                  extra={<Text type="secondary" className="!text-xs">Top 5 danh mục</Text>}
+                >
                   {categoryStats.length === 0 ? (
                     <Text type="secondary">Chưa có danh mục để hiển thị.</Text>
                   ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-4">
                       {categoryStats.map((item) => (
                         <div key={item.tenDanhMuc}>
-                          <div className="mb-1 flex justify-between text-sm">
-                            <span className="text-ink">{item.tenDanhMuc}</span>
+                          <div className="mb-1.5 flex items-center justify-between text-sm">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <Icon name={categoryIcon(item.tenDanhMuc)} size={15} className="category-icon" />
+                              <span className="truncate text-ink">{item.tenDanhMuc}</span>
+                            </span>
                             <span className="font-semibold text-primary">{item.total}</span>
                           </div>
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
+                          <div className="category-track">
                             <div
-                              className="h-full rounded-full bg-primary"
+                              className="category-fill"
                               style={{ width: `${Math.round((item.total / max) * 100)}%` }}
                             />
                           </div>

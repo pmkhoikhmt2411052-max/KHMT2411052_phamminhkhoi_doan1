@@ -168,9 +168,9 @@ export function PublicLayout() {
           )}
           {status === 'authenticated' && role === 'KHACH_HANG' && (
             <Tooltip title="Giỏ hàng">
-              <Link to="/gio-hang" className="inline-flex text-white" aria-label="Giỏ hàng">
-                <Badge count={cartCount} size="small">
-                  <Icon name="cart" size={18} />
+              <Link to="/gio-hang" className="topbar-cart-button" aria-label="Giỏ hàng">
+                <Badge count={cartCount} size="small" offset={[-2, 2]}>
+                  <Icon name="cart" size={18} className="!text-white" />
                 </Badge>
               </Link>
             </Tooltip>

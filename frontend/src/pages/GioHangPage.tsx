@@ -195,66 +195,77 @@ export function GioHangPage() {
   ]
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <Title level={3} className="!mb-0 !text-primary">Giỏ hàng của bạn</Title>
-          <Text type="secondary">Kiểm tra số lượng và tổng tiền trước khi thanh toán</Text>
-        </div>
-        {cart && cart.data.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Tooltip title={coSanPhamHopLe ? undefined : 'Cập nhật sản phẩm hết hàng hoặc ngừng bán trước khi thanh toán'}>
-              <Button
-                type="primary"
-                disabled={!coSanPhamHopLe}
-                onClick={() => navigate('/thanh-toan')}
-              >
-                Tiến hành thanh toán
-              </Button>
-            </Tooltip>
-            <Button danger onClick={clearCart}>Làm trống giỏ</Button>
+    <div className="gio-hang-page -mx-4 -my-5 min-h-[calc(100vh-160px)] px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-6xl space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <Title level={3} className="!mb-0 !text-primary">Giỏ hàng của bạn</Title>
+            <Text type="secondary">Kiểm tra số lượng và tổng tiền trước khi thanh toán</Text>
           </div>
+          {cart && cart.data.length > 0 && (
+            <Button type="text" size="small" danger className="cart-clear-btn" onClick={clearCart}>
+              Làm trống giỏ
+            </Button>
+          )}
+        </div>
+
+        {error && <Alert type="error" showIcon message={error} className="!mb-3" />}
+
+        {loading && !cart ? (
+          <div className="grid place-items-center py-16"><Spin size="large" /></div>
+        ) : !cart || cart.data.length === 0 ? (
+          <Card className="cart-card">
+            <Empty description="Giỏ hàng của bạn đang trống">
+              <Link to="/san-pham">
+                <Button type="primary">Tiếp tục mua sắm</Button>
+              </Link>
+            </Empty>
+          </Card>
+        ) : (
+          <>
+            <Card className="cart-card">
+              <Table<GioHangLine>
+                rowKey="sanPhamId"
+                size="small"
+                dataSource={cart.data}
+                columns={columns}
+                pagination={false}
+                scroll={{ x: 720 }}
+              />
+            </Card>
+
+            <Card className="cart-card">
+              <div className="flex flex-wrap items-end justify-between gap-5">
+                <div className="text-sm text-muted">
+                  Tổng số lượng: <strong className="text-ink">{cart.tongSoLuong}</strong> sản phẩm
+                </div>
+                <div className="flex flex-col items-end gap-3">
+                  <div className="text-right">
+                    <div className="text-xs text-muted">Tổng tạm tính</div>
+                    <div className="text-2xl font-bold text-primary">{formatMoney(cart.tongTien)}</div>
+                  </div>
+                  <Tooltip
+                    title={
+                      coSanPhamHopLe
+                        ? undefined
+                        : 'Cập nhật sản phẩm hết hàng hoặc ngừng bán trước khi thanh toán'
+                    }
+                  >
+                    <Button
+                      type="primary"
+                      className="cart-checkout-btn"
+                      disabled={!coSanPhamHopLe}
+                      onClick={() => navigate('/thanh-toan')}
+                    >
+                      Tiến hành thanh toán
+                    </Button>
+                  </Tooltip>
+                </div>
+              </div>
+            </Card>
+          </>
         )}
       </div>
-
-      {error && <Alert type="error" showIcon message={error} className="!mb-3" />}
-
-      {loading && !cart ? (
-        <div className="grid place-items-center py-16"><Spin size="large" /></div>
-      ) : !cart || cart.data.length === 0 ? (
-        <Card className="!border-line">
-          <Empty description="Giỏ hàng của bạn đang trống">
-            <Link to="/san-pham">
-              <Button type="primary">Tiếp tục mua sắm</Button>
-            </Link>
-          </Empty>
-        </Card>
-      ) : (
-        <>
-          <Card className="!border-line">
-            <Table<GioHangLine>
-              rowKey="sanPhamId"
-              size="small"
-              dataSource={cart.data}
-              columns={columns}
-              pagination={false}
-              scroll={{ x: 720 }}
-            />
-          </Card>
-
-          <Card className="!border-line">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="text-sm text-muted">
-                Tổng số lượng: <strong className="text-ink">{cart.tongSoLuong}</strong> sản phẩm
-              </div>
-              <div className="text-right">
-                <div className="text-xs text-muted">Tổng tạm tính</div>
-                <div className="text-2xl font-bold text-primary">{formatMoney(cart.tongTien)}</div>
-              </div>
-            </div>
-          </Card>
-        </>
-      )}
     </div>
   )
 }

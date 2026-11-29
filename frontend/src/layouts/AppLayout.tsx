@@ -59,13 +59,15 @@ export function AppLayout() {
   }
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
-      isActive ? 'bg-white text-primary shadow-sm' : 'text-white/85 hover:bg-white/15 hover:text-white'
+    `flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
+      isActive
+        ? 'bg-white text-primary shadow-[0_6px_16px_rgba(24,59,255,0.20)]'
+        : 'text-white/80 hover:bg-white/10 hover:text-white'
     }`
 
   return (
     <Layout className="min-h-screen bg-white">
-      <Header className="!flex !h-16 !items-center !gap-4 !bg-primary !px-4">
+      <Header className="!flex !h-16 !items-center !gap-4 !border-b !border-white/10 !bg-primary !px-5">
         <Button
           type="text"
           className="!text-white lg:!hidden"
@@ -76,7 +78,7 @@ export function AppLayout() {
 
         <Link
           to={role ? ROLE_HOME[role] : '/dang-nhap'}
-          className="flex h-11 shrink-0 items-center rounded-md bg-white px-1 py-0.5 shadow-sm"
+          className="flex h-11 shrink-0 items-center rounded-xl bg-white/95 px-2 py-0.5 shadow-sm"
         >
           <Logo className="h-11" />
         </Link>
@@ -93,9 +95,9 @@ export function AppLayout() {
         <div className="ml-auto flex items-center gap-2">
           {role === ROLES.KHACH_HANG && (
             <Tooltip title="Giỏ hàng">
-              <Link to="/gio-hang" className="inline-flex text-white" aria-label="Giỏ hàng">
-                <Badge count={cartCount} size="small">
-                  <Icon name="cart" size={18} />
+              <Link to="/gio-hang" className="topbar-cart-button" aria-label="Giỏ hàng">
+                <Badge count={cartCount} size="small" offset={[-2, 2]}>
+                  <Icon name="cart" size={18} className="!text-white" />
                 </Badge>
               </Link>
             </Tooltip>
@@ -138,7 +140,7 @@ export function AppLayout() {
         >
           <div className="flex h-full flex-col">
             {/* Logo chỉ nằm ở header; sidebar giữ nguyên màu xanh và toàn bộ mục điều hướng. */}
-            <nav className="mt-6 flex-1 space-y-1 px-3">
+            <nav className="mt-5 flex-1 space-y-1.5 px-3 py-2">
               {sidebarItems.map((item) => (
                 <Tooltip key={`side-${item.to}-${item.label}`} title={collapsed ? item.label : undefined} placement="right">
                   <NavLink
@@ -148,7 +150,7 @@ export function AppLayout() {
                       `${navClass({ isActive })} ${collapsed ? 'justify-center px-0' : ''}`
                     }
                   >
-                    <Icon name={item.icon} size={19} />
+                    <Icon name={item.icon} size={16} strokeWidth={1.6} />
                     {!collapsed && <span>{item.label}</span>}
                   </NavLink>
                 </Tooltip>
@@ -160,7 +162,7 @@ export function AppLayout() {
                 type="text"
                 block
                 onClick={() => setCollapsed((value) => !value)}
-                icon={<Icon name="chevron" size={16} />}
+                icon={<Icon name="chevron" size={15} strokeWidth={1.6} />}
                 className={`!text-white hover:!bg-white/15 ${collapsed ? '!justify-center' : '!justify-start'}`}
               >
                 {!collapsed && 'Thu gọn menu'}
