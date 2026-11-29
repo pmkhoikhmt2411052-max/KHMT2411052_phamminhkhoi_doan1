@@ -147,9 +147,25 @@ export function PublicLayout() {
           <NavLink to="/san-pham" className={linkClass(sanPhamActive)}>
             Sản phẩm
           </NavLink>
+          {status === 'authenticated' && role === 'KHACH_HANG' && (
+            <NavLink to="/dat-truoc" className={({ isActive }) => linkClass(isActive)}>
+              Đơn đặt trước
+            </NavLink>
+          )}
         </nav>
 
         <Space size="small" className="ml-auto">
+          {status === 'authenticated' && role === 'KHACH_HANG' && (
+            <Tooltip title="Đơn đặt trước">
+              <Link
+                to="/dat-truoc"
+                className="inline-flex text-white md:hidden"
+                aria-label="Đơn đặt trước"
+              >
+                <Icon name="package" size={18} />
+              </Link>
+            </Tooltip>
+          )}
           {status === 'authenticated' && role === 'KHACH_HANG' && (
             <Tooltip title="Giỏ hàng">
               <Link to="/gio-hang" className="inline-flex text-white" aria-label="Giỏ hàng">

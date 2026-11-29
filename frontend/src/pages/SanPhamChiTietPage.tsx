@@ -1,6 +1,7 @@
 import { Alert, Button, Card, Descriptions, Empty, Spin, Tag, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { DatTruocButton } from '../components/DatTruocButton'
 import { SanPhamImage } from '../components/SanPhamImage'
 import { ThemVaoGio } from '../components/ThemVaoGio'
 import { ApiError } from '../services/api'
@@ -118,7 +119,7 @@ export function SanPhamChiTietPage() {
 
             <div className="flex flex-wrap items-center gap-2">
               <ThemVaoGio sanPhamId={product.id} disabled={!product.conHang} />
-              {!product.conHang && <Tag color="red">Hết hàng</Tag>}
+              <DatTruocButton sanPhamId={product.id} conHang={product.conHang} />
             </div>
 
             <Descriptions column={1} size="small" bordered>

@@ -7,6 +7,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Pagination,
   Select,
   Spin,
   Table,
@@ -26,6 +27,14 @@ import {
   type NhaCungCapSummary,
   type PhieuNhapDto,
 } from '../services/nhap-kho.service'
+import {
+  datTruocService,
+  TRANG_THAI_DAT_TRUOC,
+  trangThaiColor,
+  trangThaiLabel,
+  type DonDatTruocDto,
+  type TrangThaiDatTruoc,
+} from '../services/dat-truoc.service'
 import { bienDongTonKhoLabel, phieuNhapStatusLabel } from '../utils/labels'
 import { formatDateTime, formatMoney } from '../utils/money'
 
@@ -62,7 +71,7 @@ function lineAmount(line: { soLuong: number; giaNhap: string }): string {
 
 /** UC06/UC07 — màn quản lý kho: phiếu nhập, xác nhận/hủy và sổ tồn kho. */
 export function KhoPage() {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
 
   const [tab, setTab] = useState('danh-sach')
 
@@ -99,6 +108,13 @@ export function KhoPage() {
   const [historyPagination, setHistoryPagination] = useState<PaginationState>({ page: 1, pageSize: 10, total: 0 })
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState('')
+
+  // Đơn đặt trước (UC13) — chỉ Kho/Admin dùng tab này.
+  const [ddtRows, setDdtRows] = useState<DonDatTruocDto[]>([])
+  const [ddtPagination, setDdtPagination] = useState<PaginationState>({ page: 1, pageSize: 10, total: 0 })
+  const [ddtTrangThai, setDdtTrangThai] = useState<TrangThaiDatTruoc | undefined>()
+  const [ddtLoading, setDdtLoading] = useState(false)
+  const [ddtError, setDdtError] = useState('')
 
   const loadList = async (page = listPagination.page, pageSize = listPagination.pageSize) => {
     setListLoading(true)
@@ -157,6 +173,50 @@ export function KhoPage() {
     }, 300)
     return () => window.clearTimeout(timer)
   }, [historyQuery])
+
+  const loadDdt = async (page = ddtPagination.page, pageSize = ddtPagination.pageSize) => {
+    setDdtLoading(true)
+    setDdtError('')
+    try {
+      const result = await datTruocService.list({ page, pageSize, trangThai: ddtTrangThai })
+      setDdtRows(result.data)
+      setDdtPagination({ page, pageSize, total: result.pagination.total })
+    } catch (error) {
+      setDdtRows([])
+      setDdtError(apiMessage(error, 'Không tải được danh sách đơn đặt trước'))
+    } finally {
+      setDdtLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (tab !== 'dat-truoc') return
+    void loadDdt(1, ddtPagination.pageSize)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, ddtTrangThai])
+
+  const handleDdtCoHang = (row: DonDatTruocDto) => {
+    modal.confirm({
+      title: 'Đánh dấu đã có hàng?',
+      content: `Xác nhận hàng đã về kho cho đơn ${row.maDdt} (${row.tenSp}).`,
+      okText: 'Đã có hàng',
+      cancelText: 'Hủy',
+      onOk: async () => {
+        try {
+          await datTruocService.coHang(row.id)
+          message.success(`Đơn ${row.maDdt} đã có hàng`)
+        } catch (error) {
+          if (error instanceof ApiError && error.code === 'HANG_CHUA_VE_KHO') {
+            message.error('Hàng chưa về kho')
+          } else {
+            message.error(apiMessage(error, 'Không đánh dấu được đơn đặt trước'))
+          }
+        } finally {
+          await loadDdt(ddtPagination.page, ddtPagination.pageSize)
+        }
+      },
+    })
+  }
 
   const loadNewStock = async (phieu: PhieuNhapDto) => {
     if (phieu.trangThai !== 'DA_NHAP_KHO') {
@@ -384,6 +444,54 @@ export function KhoPage() {
       render: (v: number) => <Text strong>{v}</Text>,
     },
     { title: 'Ghi chú', dataIndex: 'ghiChu', key: 'ghiChu', ellipsis: true, render: (v: string | null) => v ?? '—' },
+  ]
+
+  const ddtColumns: TableProps<DonDatTruocDto>['columns'] = [
+    { title: 'Mã đặt trước', dataIndex: 'maDdt', key: 'maDdt', width: 190 },
+    {
+      title: 'Sản phẩm',
+      dataIndex: 'tenSp',
+      key: 'tenSp',
+      ellipsis: true,
+      render: (name: string, row) => (
+        <div className="min-w-0">
+          <div className="truncate font-medium">{name}</div>
+          <Text type="secondary" className="!text-xs">
+            {row.maSp}
+          </Text>
+        </div>
+      ),
+    },
+    { title: 'SL', dataIndex: 'soLuong', key: 'soLuong', width: 60, align: 'right' },
+    { title: 'Người nhận', dataIndex: 'tenNguoiNhan', key: 'tenNguoiNhan', width: 120 },
+    { title: 'SĐT', dataIndex: 'sdtNguoiNhan', key: 'sdtNguoiNhan', width: 120 },
+    { title: 'Địa chỉ', dataIndex: 'diaChi', key: 'diaChi', ellipsis: true, width: 180 },
+    {
+      title: 'Ngày tạo',
+      dataIndex: 'ngayTao',
+      key: 'ngayTao',
+      width: 170,
+      render: (value: string) => formatDateTime(value),
+    },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'trangThai',
+      key: 'trangThai',
+      width: 180,
+      render: (value: TrangThaiDatTruoc) => <Tag color={trangThaiColor(value)}>{trangThaiLabel(value)}</Tag>,
+    },
+    {
+      title: 'Thao tác',
+      key: 'action',
+      width: 150,
+      fixed: 'right',
+      render: (_value, row) =>
+        row.trangThai === 'CHO_HANG' ? (
+          <Button size="small" type="primary" onClick={() => handleDdtCoHang(row)}>
+            Đánh dấu đã có hàng
+          </Button>
+        ) : null,
+    },
   ]
 
   const loadHistory = async (productId: string, page = 1, pageSize = 10) => {
@@ -635,6 +743,56 @@ export function KhoPage() {
                   }}
                   locale={{ emptyText: 'Chọn một sản phẩm để xem lịch sử.' }}
                 />
+              </Card>
+            ),
+          },
+          {
+            key: 'dat-truoc',
+            label: 'Đơn đặt trước',
+            children: (
+              <Card className="!border-line">
+                <Select
+                  allowClear
+                  placeholder="Lọc trạng thái"
+                  options={TRANG_THAI_DAT_TRUOC.map(({ value, label }) => ({ value, label }))}
+                  value={ddtTrangThai}
+                  onChange={(value) => {
+                    setDdtTrangThai(value)
+                    setDdtPagination((current) => ({ ...current, page: 1 }))
+                  }}
+                  className="!mb-3 !w-56"
+                />
+                {ddtError && (
+                  <Alert
+                    type="error"
+                    showIcon
+                    message={ddtError}
+                    action={<Button size="small" onClick={() => void loadDdt()}>Thử lại</Button>}
+                    className="!mb-3"
+                  />
+                )}
+                <Table
+                  rowKey="id"
+                  columns={ddtColumns}
+                  dataSource={ddtRows}
+                  loading={ddtLoading}
+                  pagination={false}
+                  scroll={{ x: 1240 }}
+                  locale={{ emptyText: 'Chưa có đơn đặt trước nào.' }}
+                />
+                {ddtPagination.total > 0 && (
+                  <div className="mt-4 flex justify-end">
+                    <Pagination
+                      current={ddtPagination.page}
+                      pageSize={ddtPagination.pageSize}
+                      total={ddtPagination.total}
+                      showSizeChanger
+                      pageSizeOptions={[10, 20, 60]}
+                      showTotal={(count) => `Tổng ${count} đơn`}
+                      onChange={(page, pageSize) => void loadDdt(page, pageSize)}
+                    />
+                  </div>
+                )}
               </Card>
             ),
           },

@@ -2,15 +2,18 @@ import { Spin } from 'antd'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from '../layouts/AppLayout'
 import { AdminPage } from '../pages/AdminPage'
+import { DatTruocPage } from '../pages/DatTruocPage'
 import { ForbiddenPage } from '../pages/ForbiddenPage'
 import { GioHangPage } from '../pages/GioHangPage'
 import { HomePage } from '../pages/HomePage'
+import { KetQuaThanhToanPage } from '../pages/KetQuaThanhToanPage'
 import { KhoPage } from '../pages/KhoPage'
 import { LoginPage } from '../pages/LoginPage'
 import { OrdersPage } from '../pages/OrdersPage'
 import { PosPage } from '../pages/PosPage'
 import { RegisterPage } from '../pages/RegisterPage'
 import { SanPhamChiTietPage } from '../pages/SanPhamChiTietPage'
+import { ThanhToanPage } from '../pages/ThanhToanPage'
 import { SanPhamListPage } from '../pages/SanPhamListPage'
 import { PublicLayout } from '../layouts/PublicLayout'
 import { ROLE_HOME, ROLES } from '../services/auth.service'
@@ -56,6 +59,12 @@ export function AppRoutes() {
       >
         <Route path="/" element={<HomePage />} />
         <Route path="/gio-hang" element={<GioHangPage />} />
+      </Route>
+      {/* UC13/UC14 — chỉ khách hàng; RequireAuth giữ lại đường dẫn để quay lại sau đăng nhập. */}
+      <Route element={<RequireAuth allow={[ROLES.KHACH_HANG]}><AppLayout /></RequireAuth>}>
+        <Route path="/dat-truoc" element={<DatTruocPage />} />
+        <Route path="/thanh-toan" element={<ThanhToanPage />} />
+        <Route path="/thanh-toan/ket-qua" element={<KetQuaThanhToanPage />} />
       </Route>
       <Route element={<RequireAuth allow={POS_ROLES}><AppLayout /></RequireAuth>}>
         <Route path="/pos" element={<PosPage />} />

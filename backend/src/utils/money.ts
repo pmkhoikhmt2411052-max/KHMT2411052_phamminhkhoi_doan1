@@ -29,3 +29,19 @@ export function formatDateInTimezone(date: Date, timeZone: string): string {
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
   return `${get('year')}${get('month')}${get('day')}`
 }
+
+/** Định dạng yyyyMMddHHmmss theo múi giờ cấu hình (vnp_CreateDate/vnp_ExpireDate). */
+export function formatDateTimeInTimezone(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+  return `${get('year')}${get('month')}${get('day')}${get('hour')}${get('minute')}${get('second')}`
+}

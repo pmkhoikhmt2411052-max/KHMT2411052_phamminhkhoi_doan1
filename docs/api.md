@@ -2,7 +2,8 @@
 
 > Trạng thái: đã xong khung app, xác thực, phân quyền, API công khai UC11 và API quản trị
 > UC15 cho danh mục/sản phẩm; đã cài đặt nhập kho UC06/UC07, kiểm kê UC08/UC09 và toàn bộ
-> POS UC02/UC04/UC05 (tra cứu, báo giá, chốt đơn, hóa đơn, danh sách đơn).
+> POS UC02/UC04/UC05 (tra cứu, báo giá, chốt đơn, hóa đơn, danh sách đơn); UC14 bước 1 (đơn online)
+> và bước 2 (VNPay sandbox: tạo URL, Return chỉ xác minh, IPN xác nhận).
 > Nguồn: `docs/spec.md` mục 1.3.2, 2.8.3, 3.1.1, 3.10 và `docs/database-design.md` phần 1.
 
 ## 1. Quy ước chung
@@ -34,7 +35,7 @@ Trích từ bảng phân công use case (spec 1.3.2) và RBAC (spec 2.8.3).
 | UC10 | Đăng ký / Đăng nhập | ✓ | — | — | — | Public: không cần token để lấy token |
 | UC11 | Tìm kiếm bộ truyện / combo | ✓ | — | — | — | `GET /products` public (spec 3.10) |
 | UC12 | Thêm vào giỏ hàng online | ✓ | — | — | — | `GET/POST /api/gio-hang` (xong) |
-| UC13 | Đặt trước (Pre-order) | ✓ | — | — | — | Không trừ tồn |
+| UC13 | Đặt trước (Pre-order) | ✓ | — | — | — | `GET/POST /api/dat-truoc` (xong); không trừ tồn |
 | UC14 | Thanh toán đơn online | ✓ | — | — | — | VNPay sandbox |
 | UC15 | Quản lý danh mục hàng hóa | — | — | — | ✓ | — |
 | UC16 | Quản lý tài khoản và phân quyền | — | — | — | ✓ | Gán/gỡ vai trò, khóa tài khoản |
@@ -80,6 +81,10 @@ Trích từ bảng phân công use case (spec 1.3.2) và RBAC (spec 2.8.3).
 | PATCH | `/api/gio-hang/chi-tiet/:sanPhamId` | `KHACH_HANG` | ✓ xong (UC12) |
 | DELETE | `/api/gio-hang/chi-tiet/:sanPhamId` | `KHACH_HANG` | ✓ xong (UC12) |
 | DELETE | `/api/gio-hang` | `KHACH_HANG` | ✓ xong (UC12) |
+| GET | `/api/dat-truoc` | `KHACH_HANG`, `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC13) |
+| POST | `/api/dat-truoc` | `KHACH_HANG` | ✓ xong (UC13) |
+| PATCH | `/api/dat-truoc/:id/huy` | `KHACH_HANG` | ✓ xong (UC13) |
+| PATCH | `/api/dat-truoc/:id/co-hang` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC13) |
 | PATCH | `/api/admin/san-pham/:id` | `ADMIN` | ✓ xong (UC15) |
 | PUT | `/api/admin/san-pham/:id/thanh-phan` | `ADMIN` | ✓ xong (UC15) |
 | GET | `/api/nhap-kho` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC06) |
@@ -470,6 +475,132 @@ danh mục bị ẩn sau khi đã thêm. Chỉ thêm SP `DANG_BAN` thuộc danh 
 
 **Hồ sơ khách:** nếu tài khoản `KHACH_HANG` không có bản ghi `KhachHang` (`tai_khoan_id`), API trả
 `404 KHACH_HANG_PROFILE_NOT_FOUND` thay vì lỗi CSDL.
+
+### 3.14. Đặt trước (UC13)
+
+Không thu tiền, **không tạo `ThanhToan`, không trừ tồn, không cộng điểm**. Dùng bảng `DonDatTruoc` có sẵn; không đổi schema.
+
+- `GET /api/dat-truoc?page=&pageSize=&trangThai=` — khách chỉ thấy đơn của mình; `NHAN_VIEN_KHO`/`ADMIN` thấy mọi đơn.
+- `POST /api/dat-truoc` — body strict `{ sanPhamId, soLuong, tenNguoiNhan, sdtNguoiNhan, diaChi, ghiChu? }`.
+  `soLuong` nguyên dương ≤ 9999; chỉ đặt trước được SP `DANG_BAN`, danh mục `HOAT_DONG` **và `soLuongTon = 0`**; nếu không → `400 SAN_PHAM_KHONG_HO_TRO_DAT_TRUOC`.
+- `PATCH /api/dat-truoc/:id/huy` — chỉ khách **chủ đơn**, chỉ khi `CHO_HANG`; `404` nếu không phải đơn của mình.
+- `PATCH /api/dat-truoc/:id/co-hang` — chỉ `NHAN_VIEN_KHO`/`ADMIN`; yêu cầu tồn hiện tại `> 0`,
+  nếu không → `409 HANG_CHUA_VE_KHO`; chuyển `DA_CO_HANG` và ghi `ngayBaoCoHang = now()`.
+- Chuyển trạng thái dùng transaction + `SELECT ... FOR UPDATE` dòng `DonDatTruoc` (và dòng `SanPham`
+  khi báo có hàng). Trạng thái không còn `CHO_HANG` → `409 DON_DAT_TRUOC_KHONG_THE_CHUYEN`.
+  `DA_HUY` và `DA_CHUYEN_DON` là trạng thái kết thúc.
+
+`maDdt` tự sinh `DDT-yyyyMMdd-XXXXXX` theo `Asia/Ho_Chi_Minh`, thử lại nếu trùng (có giới hạn).
+Response trả `maDdt`, SP (`maSp`, `tenSp`), số lượng, thông tin nhận, trạng thái, `ngayTao`, `ngayBaoCoHang`, `ghiChu`.
+
+**Chưa triển khai:** chuyển đơn đặt trước thành `DonHang` thật (ghi `donHangId`, đổi `DA_CHUYEN_DON`)
+sẽ làm cùng **UC14** nếu kịp. Hiện `DA_CHUYEN_DON` chỉ là trạng thái kết thúc trong enum.
+
+### 3.15. Đơn hàng online — đặt hàng từ giỏ (UC14, bước 1)
+
+Chỉ `KHACH_HANG` đã đăng nhập (`authenticate` + `requireRole('KHACH_HANG')`). Không token → `401`,
+vai trò khác → `403`. Các endpoint đọc/hủy **chỉ trả đơn của chính khách đó**; không phải chủ đơn → `404`.
+
+- `POST /api/don-hang/dat-hang` → `201`. Body strict chỉ gồm
+  `{ tenNguoiNhan, sdtNguoiNhan, diaChiGiaoHang, ghiChu? }` — đúng CHECK kênh `ONLINE` của CSDL.
+  **Không nhận `maVoucher`, không nhận `diemSuDung` và không nhận bất kỳ trường tiền nào**
+  (`tienHang`, `tongTien`, `phiVanChuyen`… đều bị từ chối `400 VALIDATION_ERROR`).
+- `GET /api/don-hang?page=&pageSize=` → `200 { data, pagination }`, mới nhất trước.
+- `GET /api/don-hang/:id` → `200` chi tiết đơn của chính khách.
+- `PATCH /api/don-hang/:id/huy` → `200`; chỉ khi đơn còn `CHO_THANH_TOAN`, lần sau → `409`.
+
+**Chốt tiền ở server:** đọc giỏ đã khóa (`SELECT ... FOR UPDATE`), khóa sản phẩm theo `id` tăng dần,
+lấy `gia_ban` **hiện tại** (không tin giá cũ hiển thị ở giỏ), `thanhTien = donGia × soLuong`,
+`phiVanChuyen = ONLINE_CONFIG.phiVanChuyen` (env `ONLINE_PHI_VAN_CHUYEN`, mặc định `30.000đ`),
+`tongTien = tienHang + phiVanChuyen`. Dùng Decimal, trả chuỗi 2 chữ số như POS.
+
+- **Không áp voucher online ở UC14:** `tienGiamVoucher = 0` và không ghi `VoucherLuotDung`.
+- **Không dùng điểm:** `diemSuDung = 0`, `tienGiamDiem = 0`.
+- **Điểm được cộng sau khi thu tiền thành công**, theo quy tắc POS `1 điểm / 10.000đ` trên `tongTien`
+  (làm tròn xuống), ghi `LichSuDiem` trong cùng transaction xác minh thanh toán. Giá trị `diemCong`
+  được chốt sẵn trên đơn lúc đặt hàng nhưng **chưa** cộng vào `KhachHang.diem_tich_luy`.
+
+Đơn tạo ra có `kenhBan = ONLINE`, `trangThai = CHO_THANH_TOAN`, `nhanVienId = null`, kèm một bản ghi
+`ThanhToan(phuongThuc = VNPAY, trangThai = CHO_XU_LY, soTien = tongTien, maGiaoDich = vnp_TxnRef)`.
+`maDh` dạng `DH-yyyyMMdd-XXXXXX` (múi giờ `Asia/Ho_Chi_Minh`); `maGiaoDich` chỉ chữ/số, tối đa 34 ký tự.
+
+**Chưa trừ tồn lúc đặt hàng** (đúng spec: chỉ trừ sau khi máy chủ xác minh thanh toán). Tuy đã kiểm tra
+tồn và trạng thái bán ngay từ đầu: thiếu tồn → `409 INSUFFICIENT_STOCK` (kèm `soLuongTon`,
+`soLuongYeuCau`), SP ngừng bán hoặc danh mục ẩn → `400 PRODUCT_NOT_SELLABLE`, giỏ rỗng → `400
+GIO_HANG_RONG`. Giỏ **giữ nguyên** cho đến khi thanh toán thành công mới bị làm trống.
+
+**Hết hạn (lazy, không có cron):** `xuatHetHan()` được gọi khi truy cập danh sách/chi tiết/hủy (và sẽ
+được gọi cả khi tạo URL/kết quả thanh toán ở bước sau). Đơn `ONLINE` còn `CHO_THANH_TOAN` quá
+`ONLINE_PAYMENT_TIMEOUT_MINUTES` (mặc định 15 phút) chuyển `DA_HUY`; không đổi tồn, không cộng/trừ
+điểm. So sánh thời gian chuẩn về UTC vì Prisma lưu `ngay_tao` dạng timestamp UTC.
+
+### 3.16. Thanh toán VNPay sandbox (UC14, bước 2)
+
+**Nguyên tắc:** chỉ IPN mới được xác nhận thanh toán. Return URL **chỉ xác minh chữ ký rồi redirect**,
+không update DB, không trừ tồn, không cộng điểm, không xóa giỏ. Không nhận tiền/trạng thái/txnRef từ client.
+
+- `POST /api/thanh-toan/vnpay/url` — `authenticate` + `KHACH_HANG`. Body strict `{ donHangId }`.
+  Trả `200 { paymentUrl, donHangId, maGiaoDich, soTien, thoiGianHetHan, dangChoXacNhan, thongBao }`.
+  Lần đầu dùng `ThanhToan` đã tạo lúc đặt hàng; sau lần thất bại cuối cùng (`THAT_BAI`) mới tạo attempt
+  mới với `maGiaoDich` mới. Còn `CHO_XU_LY` thì **dùng lại chính mã giao dịch đó**, trả
+  `dangChoXacNhan = true` kèm thông báo "đang chờ VNPAY xác nhận" — không mở lần thanh toán mới
+  để tránh khách bị trừ tiền hai lần. Giao dịch đã `THANH_CONG` → `409`.
+  Đơn không còn `CHO_THANH_TOAN` → `409`; không phải chủ đơn → `404`.
+  `vnp_Amount = tongTien × 100`, phải là số nguyên VND dương (tối đa 12 chữ số); có phần lẻ → `400`,
+  **không làm tròn**. Tham số: `2.1.0`, `pay`, `VND`, `vn`, `other`, `vnp_TxnRef = maGiaoDich`,
+  `vnp_ReturnUrl` trỏ về backend, `vnp_CreateDate`/`vnp_ExpireDate` = `yyyyMMddHHmmss` GMT+7,
+  `vnp_IpAddr` lấy `req.ip` khi bật trust proxy có giới hạn, nếu không lấy địa chỉ socket.
+- `GET /api/thanh-toan/vnpay/return` — public. Xác minh chữ ký rồi `302` về
+  `FRONTEND_URL/thanh-toan/ket-qua?donHangId=<uuid>`; sai chữ ký/sai dữ liệu → `?loi=...`.
+  **Không có cờ thành công do Return quyết định**; frontend đọc trạng thái thật qua `GET /api/don-hang/:id`.
+- `GET /api/thanh-toan/vnpay/ipn` — public, **GET theo tài liệu VNPay** (không có POST). Luôn trả
+  `200 { RspCode, Message }`: `00` thành công/đã xử lý, `01` không tìm thấy giao dịch,
+  `02` đã xác nhận trước đó, `04` sai số tiền, `97` sai chữ ký, `99` lỗi khác.
+
+**Thứ tự xử lý IPN:** xác minh chữ ký → tìm theo `vnp_TxnRef` → đối chiếu `vnp_TmnCode`, `vnp_CurrCode`
+(nếu VNPay gửi; sai giá trị → `99`), `vnp_Amount` với `ThanhToan.soTien × 100`
+(kể cả khi đã xác nhận, amount sai vẫn trả `04`)
+→ khóa `DonHang` rồi `ThanhToan` → kiểm tra trạng thái → cập nhật trong transaction.
+Dùng HMAC-SHA512, sort key tăng dần, bỏ `vnp_SecureHash`/`vnp_SecureHashType` và giá trị rỗng,
+encode theo `urlencode` của code mẫu VNPay, so sánh bằng `timingSafeEqual`.
+
+**Hai mã không đánh tráo:** `vnp_ResponseCode` là mã kết quả nghiệp vụ (`00` thành công, `07` đã trừ
+tiền nhưng nghi ngờ, `09/10/11/12/13/24/51/65/75/79/99` là mã lỗi cuối đã xác minh);
+`vnp_TransactionStatus` là trạng thái giao dịch theo bảng VNPay 2.1.0: `00` thành công, `01` chưa
+hoàn tất, `02` giao dịch bị lỗi, `04` giao dịch đảo (đã trừ tiền), `05` đang xử lý hoàn tiền,
+`06` đã gửi yêu cầu hoàn tiền sang ngân hàng, `07` nghi ngờ gian lận, `09` hoàn trả bị từ chối.
+
+**Phân loại bắt buộc theo CẶP `ResponseCode + TransactionStatus`** (không quyết định thất bại chỉ
+dựa trên `ResponseCode`):
+
+| Cặp mã | Nhánh | Hành động |
+|---|---|---|
+| `00 + 00` | A Thành công | `ThanhToan THANH_CONG`, `DonHang DA_THANH_TOAN`, trừ tồn + `LichSuTonKho`, cộng điểm + `LichSuDiem`, xóa giỏ đúng khách |
+| `07 + 00` | B Nghi ngờ | `ThanhToan THANH_CONG`, `DonHang CHO_HOAN_TIEN`; **không** trừ tồn/cộng điểm/xóa giỏ, **không** retry; cần đối soát/hoàn tiền thủ công |
+| `02` + một trong `09,10,11,12,13,24,51,65,75,79,99` | C Thất bại cuối | `ThanhToan THAT_BAI`, đơn giữ `CHO_THANH_TOAN` nếu còn hạn; cho retry với `maGiaoDich` mới |
+| Mọi tổ hợp còn lại, gồm `TransactionStatus = 01/04/05/06/07/09`, status lạ, `24 + 00`, `00 + 02`, `00 + 04/05/06/07/09`, `07 + 04/05/06` | D Chờ/đối soát | Giữ nguyên `CHO_XU_LY`; **không** `THAT_BAI`, không hiệu ứng tiền/tồn/điểm/giỏ, **không** mở attempt mới; ghi log đối soát an toàn |
+
+Ví dụ `24 + 04/05/06/07/09` là D chứ không phải C: dù `ResponseCode = 24` thuộc bảng lỗi, tiền có thể
+đã bị trừ hoặc đang hoàn tiền. **Không phải mọi `ResponseCode` thất bại đều được retry** — chỉ nhánh C
+mới mở attempt mới. Tổ hợp chưa có căn cứ xác định kết quả luôn xử lý bảo thủ theo nhánh D.
+
+**Retry/idempotent:** `POST /url` chỉ tạo `ThanhToan` mới sau một `THAT_BAI` cuối cùng (nhánh C);
+hai request đồng thời dùng chung một attempt đang chờ nhờ khóa `DonHang → ThanhToan`. Callback của
+`TxnRef` cũ (`THAT_BAI`/`THANH_CONG`) trả `02` và không đổi trạng thái của attempt mới. IPN lặp trả
+`02` sau lần xác nhận đầu, không chạy lại trừ tồn/cộng điểm/xóa giỏ. Đơn hủy/hết hạn mà VNPay báo thu
+tiền chuyển `CHO_HOAN_TIEN`, không tự `DA_HOAN_TIEN`, không gọi API hoàn tiền thật.
+
+**Log đối soát an toàn:** nhánh D chỉ ghi `console.warn('[VNPAY][DOI_SOAT] ' + JSON.stringify({ maGiaoDich,
+vnp_ResponseCode, vnp_TransactionStatus }))`; tuyệt đối không ghi secret, chữ ký (`vnp_SecureHash`) hay
+toàn bộ callback thô.
+
+Thành công: `ThanhToan THANH_CONG` + `maPhanHoi = vnp_ResponseCode`, `DonHang DA_THANH_TOAN` +
+`ngayThanhToan`, trừ tồn bằng `UPDATE ... WHERE so_luong_ton >= n`, 1 dòng `LichSuTonKho(BAN_HANG)`/SP
+(khóa SP theo `id` tăng dần), `KhachHang.diemTichLuy += diemCong` + 1 dòng `LichSuDiem(CONG)`
+(bỏ qua nếu khách `BI_KHOA`), xóa `ChiTietGioHang` của chính khách. Đơn hủy/hết hạn mà thu tiền hợp lệ
+→ `CHO_HOAN_TIEN`, không hiệu ứng. Thiếu tồn sau khi thu tiền → rollback rồi transaction riêng ghi
+`THANH_CONG` + `CHO_HOAN_TIEN`. Không gọi API hoàn tiền VNPay, không tự `DA_HOAN_TIEN`.
+Không lưu `vnp_TransactionNo`; `maPhanHoi` chỉ lưu mã phản hồi. Không đổi schema/migration.
 
 ## 4. Endpoint theo thiết kế 3.10 — chưa cài đặt
 

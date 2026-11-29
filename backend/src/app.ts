@@ -6,6 +6,9 @@ import { adminSanPhamRouter } from './routes/admin-san-pham.routes'
 import { adminTaiKhoanRouter } from './routes/admin-tai-khoan.routes'
 import { baoCaoRouter } from './routes/bao-cao.routes'
 import { gioHangRouter } from './routes/gio-hang.routes'
+import { donHangRouter } from './routes/don-hang.routes'
+import { thanhToanRouter } from './routes/thanh-toan.routes'
+import { datTruocRouter } from './routes/dat-truoc.routes'
 import { authRouter } from './routes/auth.routes'
 import { danhMucRouter } from './routes/danh-muc.routes'
 import { sanPhamRouter } from './routes/san-pham.routes'
@@ -29,6 +32,12 @@ export function createApp() {
   app.use('/api/danh-muc', danhMucRouter)
   // UC12 — giỏ hàng online, chỉ KHACH_HANG.
   app.use('/api/gio-hang', gioHangRouter)
+  // UC14 — đặt hàng online từ giỏ; trừ tồn chỉ sau khi xác minh thanh toán.
+  app.use('/api/don-hang', donHangRouter)
+  // UC14 bước 2 — VNPay sandbox: URL (KHACH_HANG), Return/IPN (public, GET).
+  app.use('/api/thanh-toan', thanhToanRouter)
+  // UC13 — đặt trước, không thu tiền/không trừ tồn.
+  app.use('/api/dat-truoc', datTruocRouter)
   // UC15/UC16 — quản trị, chỉ ADMIN.
   app.use('/api/admin/danh-muc', adminDanhMucRouter)
   app.use('/api/admin/san-pham', adminSanPhamRouter)

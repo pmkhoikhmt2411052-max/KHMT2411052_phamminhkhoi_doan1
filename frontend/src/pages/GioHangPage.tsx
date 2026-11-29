@@ -1,6 +1,6 @@
-import { Alert, App, Button, Card, Empty, InputNumber, Spin, Table, Tag, Typography, type TableProps } from 'antd'
+import { Alert, App, Button, Card, Empty, InputNumber, Spin, Table, Tag, Tooltip, Typography, type TableProps } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { SanPhamImage } from '../components/SanPhamImage'
 import { useCart } from '../routes/CartContext'
 import { ApiError } from '../services/api'
@@ -10,9 +10,10 @@ import { formatMoney } from '../utils/money'
 
 const { Title, Text } = Typography
 
-/** UC12 — trang giỏ hàng online. Chưa có nút "Đặt hàng" (UC14 chưa triển khai). */
+/** UC12 — trang giỏ hàng online; UC14 thêm nút chuyển sang trang thanh toán. */
 export function GioHangPage() {
   const { message, modal } = App.useApp()
+  const navigate = useNavigate()
   const { refresh: refreshCart } = useCart()
   const [cart, setCart] = useState<GioHangResponse | null>(null)
   const [images, setImages] = useState<Record<string, string | null>>({})
@@ -20,6 +21,11 @@ export function GioHangPage() {
   const [error, setError] = useState('')
   const [updatingId, setUpdatingId] = useState('')
   const [draftQty, setDraftQty] = useState<Record<string, number>>({})
+
+  const coSanPhamHopLe =
+    !!cart &&
+    cart.data.length > 0 &&
+    cart.data.every((line) => line.soLuong > 0 && line.duTon && !line.khongConBan)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -196,7 +202,18 @@ export function GioHangPage() {
           <Text type="secondary">Kiểm tra số lượng và tổng tiền trước khi thanh toán</Text>
         </div>
         {cart && cart.data.length > 0 && (
-          <Button danger onClick={clearCart}>Làm trống giỏ</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Tooltip title={coSanPhamHopLe ? undefined : 'Cập nhật sản phẩm hết hàng hoặc ngừng bán trước khi thanh toán'}>
+              <Button
+                type="primary"
+                disabled={!coSanPhamHopLe}
+                onClick={() => navigate('/thanh-toan')}
+              >
+                Tiến hành thanh toán
+              </Button>
+            </Tooltip>
+            <Button danger onClick={clearCart}>Làm trống giỏ</Button>
+          </div>
         )}
       </div>
 

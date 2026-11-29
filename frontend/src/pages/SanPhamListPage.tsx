@@ -1,6 +1,7 @@
 import { Alert, Button, Card, Empty, Input, Pagination, Select, Spin, Tag, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { DatTruocButton } from '../components/DatTruocButton'
 import { Icon } from '../components/Icon'
 import { SanPhamImage } from '../components/SanPhamImage'
 import { ThemVaoGio } from '../components/ThemVaoGio'
@@ -253,8 +254,9 @@ export function SanPhamListPage() {
                         </div>
                       }
                     />
-                    <div className="mt-3 flex justify-end">
+                    <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                       <ThemVaoGio sanPhamId={product.id} disabled={!product.conHang} size="small" />
+                      <DatTruocButton sanPhamId={product.id} conHang={product.conHang} size="small" />
                     </div>
                   </Card>
                 ))}

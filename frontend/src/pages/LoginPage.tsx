@@ -1,12 +1,12 @@
 import { App, Button, Card, Form, Input, Typography } from 'antd'
-import { useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthWave } from '../components/AuthWave'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { useAuth } from '../routes/AuthContext'
 import { ROLE_HOME } from '../services/auth.service'
-import { ApiError } from '../services/api'
+import { ApiError, consumeReturnPath, safeReturnPath } from '../services/api'
 import { requiredRule } from '../utils/formRules'
 
 const { Title, Text } = Typography
@@ -19,16 +19,20 @@ interface LoginValues {
 export function LoginPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const location = useLocation()
   const { status, role, signIn } = useAuth()
+  // RequireAuth gửi state.from; apiFetch gửi đường dẫn đã lưu khi 401 gây reload.
+  const [storedFrom] = useState(() => consumeReturnPath())
+  const from = safeReturnPath((location.state as { from?: unknown } | null)?.from) ?? storedFrom
 
   useEffect(() => {
-    if (status === 'authenticated' && role) navigate(ROLE_HOME[role], { replace: true })
-  }, [status, role, navigate])
+    if (status === 'authenticated' && role) navigate(from ?? ROLE_HOME[role], { replace: true })
+  }, [status, role, navigate, from])
 
   const onFinish = async (values: LoginValues) => {
     try {
       const me = await signIn(values.dinhDanh.trim(), values.matKhau)
-      navigate(ROLE_HOME[me.taiKhoan.vaiTro], { replace: true })
+      navigate(from ?? ROLE_HOME[me.taiKhoan.vaiTro], { replace: true })
       message.success(`Xin chào, ${me.taiKhoan.username}`)
     } catch (error) {
       message.error(error instanceof ApiError ? error.message : 'Đăng nhập thất bại. Vui lòng thử lại.')

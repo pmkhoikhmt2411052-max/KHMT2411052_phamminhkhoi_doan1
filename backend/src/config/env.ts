@@ -12,6 +12,17 @@ const envSchema = z.object({
   POS_DIEM_MOI_TIEN: z.coerce.number().int().positive().default(10000),
   POS_GIA_TRI_DIEM: z.coerce.number().int().positive().default(100),
   POS_TIMEZONE: z.string().min(1).default('Asia/Ho_Chi_Minh'),
+  // UC14 — phí ship cố định và thời hạn chờ thanh toán online.
+  ONLINE_PHI_VAN_CHUYEN: z
+    .string()
+    .regex(/^\d+(\.\d{1,2})?$/, 'ONLINE_PHI_VAN_CHUYEN phải là số tiền không âm')
+    .default('30000'),
+  ONLINE_PAYMENT_TIMEOUT_MINUTES: z.coerce.number().int().positive().default(15),
+  // VNPay sandbox — để trống thì API tạo URL trả lỗi rõ ràng, không đọc/file .env ở đây.
+  VNPAY_TMN_CODE: z.string().default(''),
+  VNPAY_HASH_SECRET: z.string().default(''),
+  VNPAY_RETURN_URL: z.string().default(''),
+  FRONTEND_URL: z.string().default('http://localhost:5173'),
 })
 
 const parsed = envSchema.safeParse(process.env)
