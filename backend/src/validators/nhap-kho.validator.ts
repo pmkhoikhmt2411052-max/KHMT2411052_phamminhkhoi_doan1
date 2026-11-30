@@ -36,6 +36,15 @@ export const listLichSuSchema = z
   })
   .strict()
 
+/** UC07 — điều chỉnh tồn tay: chặt chẽ, không nhận field thừa. */
+export const dieuChinhTonKhoSchema = z
+  .object({
+    sanPhamId: z.string().uuid(),
+    soLuongMoi: z.number().int('Số lượng tồn mới phải là số nguyên').min(0, 'Số lượng tồn mới không được âm'),
+    lyDo: z.string().trim().min(1, 'Lý do điều chỉnh là bắt buộc').max(500),
+  })
+  .strict()
+
 export const phieuIdParamSchema = z.object({
   id: z.string().uuid(),
 })
@@ -47,3 +56,4 @@ export const sanPhamIdParamSchema = z.object({
 export type CreatePhieuNhapInput = z.infer<typeof createPhieuNhapSchema>
 export type ChiTietInput = z.infer<typeof chiTietSchema>
 export type ListPhieuInput = z.infer<typeof listPhieuSchema>
+export type DieuChinhTonKhoInput = z.infer<typeof dieuChinhTonKhoSchema>

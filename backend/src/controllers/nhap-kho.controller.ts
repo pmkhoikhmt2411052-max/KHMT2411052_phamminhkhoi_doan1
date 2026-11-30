@@ -2,6 +2,7 @@ import { nhapKhoService } from '../services/nhap-kho.service'
 import {
   chiTietSchema,
   createPhieuNhapSchema,
+  dieuChinhTonKhoSchema,
   listLichSuSchema,
   listPhieuSchema,
   phieuIdParamSchema,
@@ -64,5 +65,16 @@ export const nhapKhoController = {
     const { sanPhamId } = sanPhamIdParamSchema.parse(req.params)
     const { page, pageSize } = listLichSuSchema.parse(req.query)
     res.status(200).json(await nhapKhoService.lichSuTonKho(sanPhamId, page, pageSize))
+  }),
+
+  /** UC07 — ADMIN/NHAN_VIEN_KHO điều chỉnh tồn thực tế. */
+  dieuChinhTonKho: asyncHandler(async (req, res) => {
+    const input = dieuChinhTonKhoSchema.parse(req.body)
+    res.status(200).json(await nhapKhoService.dieuChinhTonKho(input, req.authUser!.id))
+  }),
+
+  tonKhoSanPham: asyncHandler(async (req, res) => {
+    const { sanPhamId } = sanPhamIdParamSchema.parse(req.params)
+    res.status(200).json(await nhapKhoService.tonKhoSanPham(sanPhamId))
   }),
 }

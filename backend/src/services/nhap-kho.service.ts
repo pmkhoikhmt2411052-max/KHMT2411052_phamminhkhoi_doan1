@@ -6,11 +6,32 @@ import { AppError, ConflictError, ForbiddenError, NotFoundError } from '../error
 import type {
   ChiTietInput,
   CreatePhieuNhapInput,
+  DieuChinhTonKhoInput,
   ListPhieuInput,
 } from '../validators/nhap-kho.validator'
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0]
 const EDITABLE = ['NHAP', 'CHO_XAC_NHAN'] as const
+
+interface TonKhoSanPhamDto {
+  sanPhamId: string
+  maSp: string
+  tenSp: string
+  soLuongTon: number
+  trangThai: string
+  danhMuc: { id: number; tenDanhMuc: string; trangThai: string }
+}
+
+interface DieuChinhTonKhoResult {
+  sanPhamId: string
+  maSp: string
+  tenSp: string
+  soLuongTruoc: number
+  soLuongSau: number
+  soLuongThayDoi: number
+  daThayDoi: boolean
+  lichSuId: string | null
+}
 
 function generateMaPn(): string {
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, '')
@@ -273,6 +294,122 @@ async function xacNhan(phieuId: string, taiKhoanId: string) {
   return findById(id)
 }
 
+/** Tồn chính xác cho form điều chỉnh (DTO công khai chỉ có conHang). */
+async function tonKhoSanPham(sanPhamId: string): Promise<TonKhoSanPhamDto> {
+  const product = await prisma.sanPham.findUnique({
+    where: { id: sanPhamId },
+    select: {
+      id: true,
+      maSp: true,
+      tenSp: true,
+      soLuongTon: true,
+      trangThai: true,
+      danhMuc: {
+        select: { danhMucId: true, tenDanhMuc: true, trangThai: true },
+      },
+    },
+  })
+  if (!product) throw new NotFoundError('Sản phẩm không tồn tại')
+
+  return {
+    sanPhamId: product.id,
+    maSp: product.maSp,
+    tenSp: product.tenSp,
+    soLuongTon: product.soLuongTon,
+    trangThai: product.trangThai,
+    danhMuc: {
+      id: product.danhMuc.danhMucId,
+      tenDanhMuc: product.danhMuc.tenDanhMuc,
+      trangThai: product.danhMuc.trangThai,
+    },
+  }
+}
+
+/**
+ * UC07 — điều chỉnh tồn tay: khóa dòng SanPham, cập nhật tồn và ghi sổ trong một transaction.
+ * Không đụng giá, trạng thái sản phẩm/danh mục hay điểm khách hàng; không xóa lịch sử cũ.
+ */
+async function dieuChinhTonKho(
+  input: DieuChinhTonKhoInput,
+  taiKhoanId: string,
+): Promise<DieuChinhTonKhoResult> {
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<
+      { id: string; maSp: string; tenSp: string; soLuongTon: number; trangThai: string; danhMucId: number }[]
+    >(Prisma.sql`
+      SELECT "id",
+             "ma_sp" AS "maSp",
+             "ten_sp" AS "tenSp",
+             "so_luong_ton" AS "soLuongTon",
+             "trang_thai" AS "trangThai",
+             "danh_muc_id" AS "danhMucId"
+      FROM "SanPham"
+      WHERE "id" = ${input.sanPhamId}
+      FOR UPDATE
+    `)
+    const product = rows[0]
+    if (!product) throw new NotFoundError('Sản phẩm không tồn tại')
+
+    const category = await tx.danhMuc.findUnique({
+      where: { danhMucId: product.danhMucId },
+      select: { trangThai: true },
+    })
+    if (!category || product.trangThai !== 'DANG_BAN' || category.trangThai !== 'HOAT_DONG') {
+      throw new AppError(
+        400,
+        'Sản phẩm không còn được quản lý hợp lệ',
+        'SAN_PHAM_KHONG_HOP_LE',
+      )
+    }
+
+    const base = {
+      sanPhamId: product.id,
+      maSp: product.maSp,
+      tenSp: product.tenSp,
+      soLuongTruoc: product.soLuongTon,
+    }
+    const chenhLech = input.soLuongMoi - product.soLuongTon
+    if (chenhLech === 0) {
+      return { ...base, soLuongSau: product.soLuongTon, soLuongThayDoi: 0, daThayDoi: false, lichSuId: null }
+    }
+
+    const nguoiThucHienId = await nhanVienIdOf(tx, taiKhoanId)
+    const updated = await tx.sanPham.update({
+      where: { id: product.id },
+      data: { soLuongTon: { increment: chenhLech } },
+      select: { soLuongTon: true },
+    })
+    if (updated.soLuongTon !== input.soLuongMoi) {
+      throw new ConflictError('Tồn kho đã thay đổi bởi yêu cầu khác')
+    }
+
+    const history = await tx.lichSuTonKho.create({
+      data: {
+        sanPhamId: product.id,
+        nguoiThucHienId,
+        // Điều chỉnh tay không có nguồn nghiệp vụ nào: cả ba cột phải NULL.
+        phieuNhapId: null,
+        donHangId: null,
+        phieuKiemKeId: null,
+        loaiBienDong: 'DIEU_CHINH',
+        soLuongThayDoi: chenhLech,
+        soLuongTruoc: product.soLuongTon,
+        soLuongSau: updated.soLuongTon,
+        ghiChu: input.lyDo,
+      },
+      select: { id: true },
+    })
+
+    return {
+      ...base,
+      soLuongSau: updated.soLuongTon,
+      soLuongThayDoi: chenhLech,
+      daThayDoi: true,
+      lichSuId: history.id,
+    }
+  })
+}
+
 async function list(input: ListPhieuInput) {
   const where = input.trangThai ? { trangThai: input.trangThai } : {}
   const [rows, total] = await Promise.all([
@@ -358,4 +495,6 @@ export const nhapKhoService = {
   list,
   findById,
   lichSuTonKho,
+  tonKhoSanPham,
+  dieuChinhTonKho,
 }

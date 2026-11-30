@@ -91,6 +91,33 @@ export interface CreatePhieuNhapInput {
   chiTiet: ChiTietNhapInput[]
 }
 
+/** UC07 — tồn chính xác và điều chỉnh tồn tay. */
+export interface TonKhoSanPhamDto {
+  sanPhamId: string
+  maSp: string
+  tenSp: string
+  soLuongTon: number
+  trangThai: string
+  danhMuc: { id: number; tenDanhMuc: string; trangThai: string }
+}
+
+export interface DieuChinhTonKhoInput {
+  sanPhamId: string
+  soLuongMoi: number
+  lyDo: string
+}
+
+export interface DieuChinhTonKhoDto {
+  sanPhamId: string
+  maSp: string
+  tenSp: string
+  soLuongTruoc: number
+  soLuongSau: number
+  soLuongThayDoi: number
+  daThayDoi: boolean
+  lichSuId: string | null
+}
+
 function post<T>(path: string, body?: unknown): Promise<T> {
   return apiFetch<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 }
@@ -121,4 +148,10 @@ export const nhapKhoService = {
     apiFetch<LichSuTonKhoResponse>(
       `/api/nhap-kho/lich-su-ton-kho/${encodeURIComponent(sanPhamId)}${toQuery({ ...params })}`,
     ),
+
+  tonKhoSanPham: (sanPhamId: string) =>
+    apiFetch<TonKhoSanPhamDto>(`/api/nhap-kho/ton-kho/${encodeURIComponent(sanPhamId)}`),
+
+  dieuChinhTonKho: (input: DieuChinhTonKhoInput) =>
+    post<DieuChinhTonKhoDto>('/api/nhap-kho/dieu-chinh-ton-kho', input),
 }

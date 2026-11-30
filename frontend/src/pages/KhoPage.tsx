@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Descriptions,
+  Form,
   Input,
   InputNumber,
   Modal,
@@ -26,6 +27,7 @@ import {
   type ChiTietPhieuNhapDto,
   type LichSuTonKhoDto,
   type PhieuNhapDto,
+  type TonKhoSanPhamDto,
 } from '../services/nhap-kho.service'
 import {
   datTruocService,
@@ -52,6 +54,12 @@ interface PaginationState {
   page: number
   pageSize: number
   total: number
+}
+
+interface DieuChinhFormValues {
+  sanPhamId: string
+  soLuongMoi: number
+  lyDo: string
 }
 
 const statusColor: Record<string, string> = {
@@ -116,6 +124,17 @@ export function KhoPage() {
   const [ddtTrangThai, setDdtTrangThai] = useState<TrangThaiDatTruoc | undefined>()
   const [ddtLoading, setDdtLoading] = useState(false)
   const [ddtError, setDdtError] = useState('')
+
+  // Điều chỉnh tồn kho (UC07)
+  const [dieuChinhForm] = Form.useForm<DieuChinhFormValues>()
+  const watchedSoLuongMoi = Form.useWatch('soLuongMoi', dieuChinhForm)
+  const [dieuChinhOpen, setDieuChinhOpen] = useState(false)
+  const [dieuChinhQuery, setDieuChinhQuery] = useState('')
+  const [dieuChinhOptions, setDieuChinhOptions] = useState<SanPhamPublicDto[]>([])
+  const [dieuChinhSearching, setDieuChinhSearching] = useState(false)
+  const [dieuChinhProduct, setDieuChinhProduct] = useState<TonKhoSanPhamDto | null>(null)
+  const [dieuChinhSaving, setDieuChinhSaving] = useState(false)
+  const [dieuChinhError, setDieuChinhError] = useState('')
 
   const loadList = async (page = listPagination.page, pageSize = listPagination.pageSize) => {
     setListLoading(true)
@@ -185,6 +204,23 @@ export function KhoPage() {
     }, 300)
     return () => window.clearTimeout(timer)
   }, [historyQuery])
+
+  useEffect(() => {
+    if (!dieuChinhOpen) return
+    const timer = window.setTimeout(() => {
+      if (!dieuChinhQuery.trim()) {
+        setDieuChinhOptions([])
+        return
+      }
+      setDieuChinhSearching(true)
+      catalogService
+        .danhSach({ q: dieuChinhQuery.trim(), page: 1, pageSize: 12 })
+        .then((result) => setDieuChinhOptions(result.data))
+        .catch(() => setDieuChinhOptions([]))
+        .finally(() => setDieuChinhSearching(false))
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [dieuChinhOpen, dieuChinhQuery])
 
   const loadDdt = async (page = ddtPagination.page, pageSize = ddtPagination.pageSize) => {
     setDdtLoading(true)
@@ -506,6 +542,95 @@ export function KhoPage() {
     },
   ]
 
+  const openDieuChinh = () => {
+    dieuChinhForm.resetFields()
+    setDieuChinhProduct(null)
+    setDieuChinhQuery('')
+    setDieuChinhOptions([])
+    setDieuChinhError('')
+    setDieuChinhOpen(true)
+  }
+
+  const closeDieuChinh = () => {
+    setDieuChinhOpen(false)
+    setDieuChinhProduct(null)
+    setDieuChinhQuery('')
+    setDieuChinhOptions([])
+    setDieuChinhError('')
+    dieuChinhForm.resetFields()
+  }
+
+  const loadTonKho = async (sanPhamId: string) => {
+    setDieuChinhError('')
+    setDieuChinhProduct(null)
+    try {
+      const stock = await nhapKhoService.tonKhoSanPham(sanPhamId)
+      setDieuChinhProduct(stock)
+      dieuChinhForm.setFieldsValue({ soLuongMoi: stock.soLuongTon })
+    } catch (error) {
+      setDieuChinhError(apiMessage(error, 'Không tải được tồn kho của sản phẩm'))
+    }
+  }
+
+  const submitDieuChinh = (values: DieuChinhFormValues) => {
+    if (!dieuChinhProduct || dieuChinhProduct.sanPhamId !== values.sanPhamId) {
+      setDieuChinhError('Vui lòng chọn lại sản phẩm để tải tồn hiện tại.')
+      return
+    }
+    const chenhLech = values.soLuongMoi - dieuChinhProduct.soLuongTon
+    modal.confirm({
+      title: 'Xác nhận điều chỉnh tồn kho?',
+      content: (
+        <div className="space-y-1">
+          <div>
+            {dieuChinhProduct.maSp} — {dieuChinhProduct.tenSp}
+          </div>
+          <div>
+            Tồn hiện tại: {dieuChinhProduct.soLuongTon} → tồn mới: {values.soLuongMoi} (chênh lệch:{' '}
+            {chenhLech > 0 ? `+${chenhLech}` : chenhLech})
+          </div>
+          <div>Lý do: {values.lyDo.trim()}</div>
+        </div>
+      ),
+      okText: 'Xác nhận điều chỉnh',
+      cancelText: 'Hủy',
+      onOk: async () => {
+        setDieuChinhSaving(true)
+        setDieuChinhError('')
+        try {
+          const result = await nhapKhoService.dieuChinhTonKho({
+            sanPhamId: values.sanPhamId,
+            soLuongMoi: values.soLuongMoi,
+            lyDo: values.lyDo.trim(),
+          })
+          message.success(
+            result.daThayDoi
+              ? `Đã điều chỉnh tồn: ${result.soLuongTruoc} → ${result.soLuongSau}`
+              : 'Tồn không thay đổi, không ghi biến động mới',
+          )
+          setDieuChinhOpen(false)
+          dieuChinhForm.resetFields()
+          setDieuChinhProduct(null)
+          setDieuChinhQuery('')
+          setDieuChinhOptions([])
+          if (historyProduct?.id === result.sanPhamId) {
+            void loadHistory(result.sanPhamId, historyPagination.page, historyPagination.pageSize)
+          }
+        } catch (error) {
+          // Giữ nguyên form để người dùng sửa khi API trả 400/404.
+          setDieuChinhError(apiMessage(error, 'Không điều chỉnh được tồn kho'))
+        } finally {
+          setDieuChinhSaving(false)
+        }
+      },
+    })
+  }
+
+  const dieuChinhChenhLech =
+    dieuChinhProduct && typeof watchedSoLuongMoi === 'number'
+      ? watchedSoLuongMoi - dieuChinhProduct.soLuongTon
+      : null
+
   const loadHistory = async (productId: string, page = 1, pageSize = 10) => {
     setHistoryLoading(true)
     setHistoryError('')
@@ -571,8 +696,15 @@ export function KhoPage() {
   return (
     <div className="space-y-5">
       <Card className="!border-line">
-        <Title level={2} className="!mb-1 !text-primary">Quản lý kho</Title>
-        <Text type="secondary">Lập phiếu nhập, xác nhận tồn kho và xem lịch sử biến động.</Text>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <Title level={2} className="!mb-1 !text-primary">Quản lý kho</Title>
+            <Text type="secondary">Lập phiếu nhập, xác nhận tồn kho và xem lịch sử biến động.</Text>
+          </div>
+          <Button type="primary" onClick={openDieuChinh}>
+            Điều chỉnh tồn kho
+          </Button>
+        </div>
       </Card>
 
       <Tabs
@@ -753,6 +885,27 @@ export function KhoPage() {
             ),
           },
           {
+            key: 'dieu-chinh',
+            label: 'Điều chỉnh tồn kho',
+            children: (
+              <Card className="!border-line">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <Text strong className="!text-primary">Điều chỉnh số lượng tồn thực tế</Text>
+                    <div>
+                      <Text type="secondary">
+                        Chọn sản phẩm, nhập tồn sau điều chỉnh và lý do. Mọi thay đổi được ghi vào sổ tồn kho.
+                      </Text>
+                    </div>
+                  </div>
+                  <Button type="primary" onClick={openDieuChinh}>
+                    Điều chỉnh tồn kho
+                  </Button>
+                </div>
+              </Card>
+            ),
+          },
+          {
             key: 'dat-truoc',
             label: 'Đơn đặt trước',
             children: (
@@ -910,6 +1063,83 @@ export function KhoPage() {
             )}
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={dieuChinhOpen}
+        title="Điều chỉnh tồn kho"
+        okText="Tiếp tục"
+        cancelText="Hủy"
+        confirmLoading={dieuChinhSaving}
+        onOk={() => dieuChinhForm.submit()}
+        onCancel={closeDieuChinh}
+        width={560}
+      >
+        {dieuChinhError && (
+          <Alert type="error" showIcon closable message={dieuChinhError} className="!mb-4" onClose={() => setDieuChinhError('')} />
+        )}
+        <Form form={dieuChinhForm} layout="vertical" onFinish={submitDieuChinh}>
+          <Form.Item
+            name="sanPhamId"
+            label="Sản phẩm"
+            rules={[{ required: true, message: 'Vui lòng chọn sản phẩm' }]}
+          >
+            <Select
+              showSearch
+              filterOption={false}
+              loading={dieuChinhSearching}
+              placeholder="Tìm theo mã hoặc tên sản phẩm"
+              onSearch={setDieuChinhQuery}
+              onChange={(value: string) => void loadTonKho(value)}
+              options={dieuChinhOptions.map((product) => ({
+                value: product.id,
+                label: `${product.maSp} — ${product.tenSp}`,
+              }))}
+              notFoundContent={
+                dieuChinhSearching
+                  ? 'Đang tải…'
+                  : dieuChinhQuery.trim()
+                    ? 'Không tìm thấy sản phẩm'
+                    : 'Nhập mã hoặc tên để tìm'
+              }
+            />
+          </Form.Item>
+          {dieuChinhProduct && (
+            <div className="mb-4 text-sm">
+              <Text type="secondary">
+                {dieuChinhProduct.maSp} — {dieuChinhProduct.tenSp} · {dieuChinhProduct.danhMuc.tenDanhMuc}
+              </Text>
+            </div>
+          )}
+          <Form.Item label="Số lượng tồn hiện tại">
+            <InputNumber value={dieuChinhProduct?.soLuongTon ?? 0} disabled className="!w-full" />
+          </Form.Item>
+          <Form.Item
+            name="soLuongMoi"
+            label="Số lượng tồn sau điều chỉnh"
+            rules={[
+              { required: true, message: 'Vui lòng nhập tồn sau điều chỉnh' },
+              { type: 'integer', min: 0, message: 'Số lượng phải là số nguyên không âm' },
+            ]}
+          >
+            <InputNumber min={0} precision={0} className="!w-full" placeholder="Ví dụ: 0" />
+          </Form.Item>
+          <Form.Item
+            name="lyDo"
+            label="Lý do điều chỉnh"
+            rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập lý do điều chỉnh' }]}
+          >
+            <Input.TextArea rows={3} maxLength={500} placeholder="Ví dụ: Điều chỉnh tồn để kiểm tra UC13" />
+          </Form.Item>
+          {dieuChinhChenhLech !== null && (
+            <div className="rounded-lg border border-line bg-slate-50 p-3 text-sm">
+              <Text type="secondary">Chênh lệch dự kiến: </Text>
+              <Text strong className="!text-primary">
+                {dieuChinhChenhLech > 0 ? `+${dieuChinhChenhLech}` : dieuChinhChenhLech}
+              </Text>
+            </div>
+          )}
+        </Form>
       </Modal>
     </div>
   )

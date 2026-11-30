@@ -102,6 +102,8 @@ Trích từ bảng phân công use case (spec 1.3.2) và RBAC (spec 2.8.3).
 | POST | `/api/nhap-kho/:id/huy` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC07) |
 | POST | `/api/nhap-kho/:id/xac-nhan` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC07) |
 | GET | `/api/nhap-kho/lich-su-ton-kho/:sanPhamId` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC07) |
+| POST | `/api/nhap-kho/dieu-chinh-ton-kho` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC07) |
+| GET | `/api/nhap-kho/ton-kho/:sanPhamId` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC07) |
 | GET | `/api/kiem-ke` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC08) |
 | POST | `/api/kiem-ke` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC08) |
 | GET | `/api/kiem-ke/:id` | `NHAN_VIEN_KHO`, `ADMIN` | ✓ xong (UC08) |
@@ -277,6 +279,24 @@ Chỉ chỉnh sửa được khi phiếu còn `NHAP` / `CHO_XAC_NHAN`; phiếu �
   và kiểm tra trạng thái trong cùng transaction.
 - `GET /api/nhap-kho/lich-su-ton-kho/:sanPhamId?page=&pageSize=` — lịch sử biến động,
   mới nhất trước.
+
+**Điều chỉnh tồn trực tiếp (UC07)** — chỉ `NHAN_VIEN_KHO` hoặc `ADMIN`:
+
+- `GET /api/nhap-kho/ton-kho/:sanPhamId` → `200 { sanPhamId, maSp, tenSp, soLuongTon, trangThai,
+  danhMuc: { id, tenDanhMuc, trangThai } }`. Dùng để điền tồn hiện tại chính xác vào form
+  (DTO công khai `/api/san-pham` chỉ có `conHang`).
+- `POST /api/nhap-kho/dieu-chinh-ton-kho` — body strict:
+  `{ sanPhamId: UUID, soLuongMoi: integer >= 0, lyDo: string (1..500, tự trim) }`.
+  → `200 { sanPhamId, maSp, tenSp, soLuongTruoc, soLuongSau, soLuongThayDoi, daThayDoi, lichSuId }`.
+  Quy tắc: `SELECT ... FOR UPDATE` dòng `SanPham`; sản phẩm phải tồn tại, đang `DANG_BAN`
+  và thuộc danh mục `HOAT_DONG`; `chenhLech = soLuongMoi - soLuongTruoc`. Nếu `chenhLech = 0`
+  thì **không** cập nhật tồn và **không** ghi sổ (`daThayDoi = false`). Ngược lại, cộng tồn
+  và ghi một dòng `LichSuTonKho` `loaiBienDong = DIEU_CHINH` trong **cùng transaction**, với
+  `nguoiThucHienId` (hồ sơ nhân viên của tài khoản), `soLuongTruoc`, `soLuongSau`,
+  `soLuongThayDoi = chenhLech`, `ghiChu = lyDo`; ba cột nguồn (`phieuNhapId`, `donHangId`,
+  `phieuKiemKeId`) đều `NULL`. Không đổi giá, trạng thái sản phẩm/danh mục hay điểm khách hàng;
+  không xóa lịch sử cũ. Sai quyền → `403`; thiếu sản phẩm → `404`; đầu vào sai (âm,
+  không nguyên, thiếu lý do, field lạ) → `400 VALIDATION_ERROR`.
 
 Spec UC07 không yêu cầu người xác nhận khác người lập; hệ thống ghi nhận
 `nguoi_xac_nhan_id` và `ngay_xac_nhan`. Bất biến được kiểm thử: `so_luong_ton` luôn bằng
