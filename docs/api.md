@@ -1,7 +1,8 @@
 # Thiết kế API — BookMark
 
 > Trạng thái: đã xong khung app, xác thực, phân quyền, API công khai UC11 và API quản trị
-> UC15 cho danh mục/sản phẩm; đã cài đặt nhập kho UC06/UC07, kiểm kê UC08/UC09 và toàn bộ
+> UC15 cho danh mục/sản phẩm (gồm API LIỆT KÊ ADMIN: sản phẩm NGUNG_BAN, nhóm TAM_AN,
+> tìm theo tên/mã/ISBN, lọc nhóm hàng và phân trang); đã cài đặt nhập kho UC06/UC07, kiểm kê UC08/UC09 và toàn bộ
 > POS UC02/UC04/UC05 (tra cứu, báo giá, chốt đơn, hóa đơn, danh sách đơn); UC14 bước 1 (đơn online)
 > và bước 2 (VNPay sandbox: tạo URL, Return chỉ xác minh, IPN xác nhận).
 > Nguồn: `docs/spec.md` mục 1.3.2, 2.8.3, 3.1.1, 3.10 và `docs/database-design.md` phần 1.
@@ -66,6 +67,10 @@ Trích từ bảng phân công use case (spec 1.3.2) và RBAC (spec 2.8.3).
 | GET | `/api/san-pham` | Public | ✓ xong (UC11) |
 | GET | `/api/san-pham/:id` | Public | ✓ xong (UC11) |
 | GET | `/api/danh-muc` | Public | ✓ xong (UC11) |
+| GET | `/api/admin/danh-muc` | `ADMIN` | ✓ xong (UC15) — cây đầy đủ, gồm `TAM_AN` |
+| GET | `/api/admin/san-pham` | `ADMIN` | ✓ xong (UC15) — liệt kê, gồm `NGUNG_BAN` |
+| GET | `/api/admin/san-pham/:id` | `ADMIN` | ✓ xong (UC15) — chi tiết + thành phần combo |
+| GET | `/api/admin/nha-cung-cap` | `ADMIN`, `NHAN_VIEN_KHO` | ✓ xong (UC15) — ô chọn NCC khi lập phiếu nhập |
 | POST | `/api/admin/danh-muc` | `ADMIN` | ✓ xong (UC15) |
 | PATCH | `/api/admin/danh-muc/:id` | `ADMIN` | ✓ xong (UC15) |
 | POST | `/api/admin/san-pham` | `ADMIN` | ✓ xong (UC15) |
@@ -183,7 +188,30 @@ Không trả `nhaCungCapId`, `nguongTonToiThieu`, `soLuongTon` chính xác, `nga
 
 ### 3.3. Quản trị danh mục & sản phẩm (UC15)
 
-Tất cả cần `Authorization: Bearer <token>` của tài khoản `ADMIN`.
+Tất cả cần `Authorization: Bearer <token>` của tài khoản `ADMIN`; riêng
+`GET /api/admin/nha-cung-cap` cho phép thêm `NHAN_VIEN_KHO` để lập phiếu nhập.
+
+- `GET /api/admin/danh-muc` → `200 [ { id, slug, tenDanhMuc, moTa, thuTu, danhMucChaId, trangThai, con: [...] } ]`.
+  Trả **toàn bộ** danh mục `HOAT_DONG` và `TAM_AN` dạng cây cha–con, xếp theo `thuTu` rồi `id`.
+  Khác với `GET /api/danh-muc` (chỉ `HOAT_DONG` cho khách), endpoint này dùng để dựng cây chọn nhóm hàng và nhóm cha trong quản trị.
+- `GET /api/admin/san-pham?page=&pageSize=&q=&danhMucId=&loaiSp=&trangThai=&sortBy=&order=` → `200 { data, pagination }`.
+
+  | Query | Mặc định | Mô tả |
+  |---|---|---|
+  | `page`, `pageSize` | `1`, `12` (tối đa 60) | Phân trang |
+  | `q` | — | Tìm theo tên, `ma_sp` hoặc `isbn` (khớp cả có/không dấu ở tên) |
+  | `danhMucId` | — | Lọc theo nhóm hàng **và toàn bộ nhóm con**; vẫn trả sản phẩm thuộc nhóm `TAM_AN` |
+  | `loaiSp` | — | `SACH`, `TRUYEN_TRANH`, `DO_DUNG_HOC_TAP`, `BO_TRUYEN`, `COMBO` |
+  | `trangThai` | — | `DANG_BAN`, `NGUNG_BAN`; không lọc nghĩa là lấy cả hai |
+  | `sortBy` (alias `sort`) | `ngayCapNhat` | `gia`, `ten`, `ngayCapNhat` |
+  | `order` | `desc` | `asc` / `desc` |
+
+  Tham số lạ hoặc giá trị không hợp lệ → `400 VALIDATION_ERROR`. Luôn có thêm `id ASC` để phân trang ổn định.
+- `GET /api/admin/san-pham/:id` → `200` Admin DTO + `thanhPhan` (với `COMBO`/`BO_TRUYEN`):
+  `{ sanPhamId, maSp, tenSp, loaiSp, soLuong, giaBan, trangThai, hinhAnh }`. Dùng để nạp lại biểu mẫu sửa, chặn chọn combo khác và tính tổng giá lẻ; thành phần ngừng bán vẫn được trả cho ADMIN.
+- `GET /api/admin/nha-cung-cap` → `200 [ { id, maNcc, tenNhaCungCap, trangThai } ]`, xếp theo tên.
+  Dùng cho ô chọn nhà cung cấp trong biểu mẫu sản phẩm và màn lập phiếu nhập.
+  `ADMIN` và `NHAN_VIEN_KHO` đều được gọi; `KHACH_HANG`/`THU_NGAN` → `403`.
 
 - `POST /api/admin/danh-muc`: `{ slug, tenDanhMuc, moTa?, thuTu?, danhMucChaId?, trangThai? }` → `201`.
 - `PATCH /api/admin/danh-muc/:id`: các field trên (tùy chọn) → `200`.
@@ -200,8 +228,10 @@ Tất cả cần `Authorization: Bearer <token>` của tài khoản `ADMIN`.
   transaction. Gửi mảng rỗng để xóa sạch thành phần.
 
 DTO admin (khác DTO công khai) có thêm `soLuongTon`, `nguongTonToiThieu`, `nhaCungCapId`,
-`trangThai`, `ngayCapNhat`. Tồn kho **không** sửa được qua các API này; chỉ thay đổi qua nghiệp
-vụ nhập kho / kiểm kê / bán hàng (UC05–UC09).
+`trangThai`, `ngayCapNhat`. Riêng `GET /api/admin/san-pham` và `/:id` bổ sung `danhMuc`
+(`id`, `tenDanhMuc`, `slug`, `trangThai`) và `nhaCungCapTen` để hiển thị bảng/form. Tồn kho
+**không** sửa được qua các API này; chỉ thay đổi qua nghiệp vụ nhập kho / kiểm kê / bán hàng
+(UC05–UC09).
 
 ### 3.4. Phiếu nhập kho — lập phiếu (UC06, bước 1)
 

@@ -68,4 +68,37 @@ async function update(id: number, input: UpdateDanhMucInput) {
   return toDanhMucAdminDto(updated)
 }
 
-export const adminDanhMucService = { create, update }
+type AdminDanhMucNode = ReturnType<typeof toDanhMucAdminDto> & {
+  con: AdminDanhMucNode[]
+}
+
+/** Cây danh mục đầy đủ cho ADMIN, gồm cả nhóm TAM_AN. */
+async function tree(): Promise<AdminDanhMucNode[]> {
+  const rows = await prisma.danhMuc.findMany({
+    select: {
+      danhMucId: true,
+      danhMucChaId: true,
+      slug: true,
+      tenDanhMuc: true,
+      moTa: true,
+      thuTu: true,
+      trangThai: true,
+    },
+    orderBy: [{ thuTu: 'asc' }, { danhMucId: 'asc' }],
+  })
+
+  const nodes = new Map<number, AdminDanhMucNode>()
+  for (const row of rows) {
+    nodes.set(row.danhMucId, { ...toDanhMucAdminDto(row), con: [] })
+  }
+
+  const roots: AdminDanhMucNode[] = []
+  for (const node of nodes.values()) {
+    const parent = node.danhMucChaId !== null ? nodes.get(node.danhMucChaId) : undefined
+    if (parent && parent !== node) parent.con.push(node)
+    else roots.push(node)
+  }
+  return roots
+}
+
+export const adminDanhMucService = { tree, create, update }

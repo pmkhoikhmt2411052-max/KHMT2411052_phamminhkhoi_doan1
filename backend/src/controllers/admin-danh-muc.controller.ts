@@ -7,6 +7,10 @@ import {
 import { asyncHandler } from '../utils/async-handler'
 
 export const adminDanhMucController = {
+  cay: asyncHandler(async (_req, res) => {
+    res.status(200).json(await adminDanhMucService.tree())
+  }),
+
   tao: asyncHandler(async (req, res) => {
     const input = createDanhMucSchema.parse(req.body)
     res.status(201).json(await adminDanhMucService.create(input))

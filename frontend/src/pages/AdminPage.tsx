@@ -1,6 +1,9 @@
 import { Alert, Card, Col, Row, Spin, Statistic, Tabs, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { AdminBaoCao } from '../components/AdminBaoCao'
+import { AdminComboTab } from '../components/AdminComboTab'
+import { AdminDanhMucTab } from '../components/AdminDanhMucTab'
+import { AdminSanPhamTab } from '../components/AdminSanPhamTab'
 import { AdminTaiKhoan } from '../components/AdminTaiKhoan'
 import { Icon, type IconName } from '../components/Icon'
 import { Logo } from '../components/Logo'
@@ -194,6 +197,21 @@ export function AdminPage() {
                 </Card>
               </div>
             ),
+          },
+          {
+            key: 'san-pham',
+            label: 'Sản phẩm',
+            children: <AdminSanPhamTab />,
+          },
+          {
+            key: 'combo',
+            label: 'Combo',
+            children: <AdminComboTab />,
+          },
+          {
+            key: 'nhom-hang',
+            label: 'Nhóm hàng',
+            children: <AdminDanhMucTab />,
           },
           {
             key: 'tai-khoan',

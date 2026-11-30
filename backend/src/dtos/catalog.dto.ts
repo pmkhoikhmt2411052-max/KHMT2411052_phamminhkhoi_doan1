@@ -127,6 +127,20 @@ export function toSanPhamAdminDto(sp: SanPhamAdmin) {
   }
 }
 
+/** DTO cho bảng quản trị: bổ sung nhóm hàng và nhà cung cấp để hiển thị. */
+type SanPhamAdminList = SanPhamAdmin & {
+  danhMuc: { id: number; tenDanhMuc: string; slug: string; trangThai: string }
+  nhaCungCapTen: string | null
+}
+
+export function toSanPhamAdminListDto(sp: SanPhamAdminList) {
+  return {
+    ...toSanPhamAdminDto(sp),
+    danhMuc: sp.danhMuc,
+    nhaCungCapTen: sp.nhaCungCapTen,
+  }
+}
+
 export function toDanhMucAdminDto(dm: {
   danhMucId: number
   danhMucChaId: number | null

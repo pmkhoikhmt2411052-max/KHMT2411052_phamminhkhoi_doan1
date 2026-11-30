@@ -18,13 +18,13 @@ import {
 } from 'antd'
 import { useEffect, useState } from 'react'
 import { ApiError } from '../services/api'
+import { adminCatalogService, type AdminNhaCungCapDto } from '../services/admin-catalog.service'
 import { catalogService, type SanPhamPublicDto } from '../services/catalog.service'
 import {
   nhapKhoService,
   TRANG_THAI_PHIEU,
   type ChiTietPhieuNhapDto,
   type LichSuTonKhoDto,
-  type NhaCungCapSummary,
   type PhieuNhapDto,
 } from '../services/nhap-kho.service'
 import {
@@ -81,7 +81,8 @@ export function KhoPage() {
   const [trangThai, setTrangThai] = useState<string | undefined>()
   const [listLoading, setListLoading] = useState(false)
   const [listError, setListError] = useState('')
-  const [suppliers, setSuppliers] = useState<NhaCungCapSummary[]>([])
+  const [suppliers, setSuppliers] = useState<AdminNhaCungCapDto[]>([])
+  const [supplierLoading, setSupplierLoading] = useState(false)
 
   // Chi tiết phiếu
   const [detail, setDetail] = useState<PhieuNhapDto | null>(null)
@@ -123,15 +124,6 @@ export function KhoPage() {
       const result = await nhapKhoService.list({ trangThai: trangThai as never, page, pageSize })
       setRows(result.data)
       setListPagination({ page, pageSize, total: result.pagination.total })
-
-      // Không có API danh sách nhà cung cấp → gom từ các phiếu đã có (có thêm ô nhập ID).
-      const map = new Map<number, NhaCungCapSummary>()
-      for (const item of result.data) map.set(item.nhaCungCap.id, item.nhaCungCap)
-      setSuppliers((current) => {
-        const merged = new Map(map)
-        for (const item of current) merged.set(item.id, item)
-        return [...merged.values()]
-      })
     } catch (error) {
       setListError(apiMessage(error, 'Không tải được danh sách phiếu nhập'))
     } finally {
@@ -143,6 +135,26 @@ export function KhoPage() {
     void loadList(1, listPagination.pageSize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trangThai])
+
+  // UC15: NHAN_VIEN_KHO được phép gọi API này để chọn NCC khi lập phiếu nhập.
+  useEffect(() => {
+    let active = true
+    setSupplierLoading(true)
+    adminCatalogService
+      .danhSachNhaCungCap()
+      .then((rows) => {
+        if (active) setSuppliers(rows)
+      })
+      .catch(() => {
+        if (active) setSuppliers([])
+      })
+      .finally(() => {
+        if (active) setSupplierLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -301,7 +313,7 @@ export function KhoPage() {
   }
 
   const validateDraft = (): string => {
-    if (!nhaCungCapId || nhaCungCapId <= 0) return 'Vui lòng chọn hoặc nhập nhà cung cấp'
+    if (!nhaCungCapId || nhaCungCapId <= 0) return 'Vui lòng chọn nhà cung cấp'
     if (lines.length === 0) return 'Phiếu phải có ít nhất một dòng sản phẩm'
     if (lines.some((line) => !Number.isInteger(line.soLuong) || line.soLuong <= 0)) {
       return 'Số lượng phải là số nguyên lớn hơn 0'
@@ -615,18 +627,15 @@ export function KhoPage() {
                 <div className="mb-3 flex flex-wrap items-center gap-3">
                   <Select
                     allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    loading={supplierLoading}
                     placeholder="Chọn nhà cung cấp"
                     value={nhaCungCapId}
                     onChange={setNhaCungCapId}
                     options={suppliers.map((item) => ({ value: item.id, label: `${item.maNcc} — ${item.tenNhaCungCap}` }))}
+                    notFoundContent={supplierLoading ? 'Đang tải…' : 'Chưa có nhà cung cấp'}
                     className="!w-72"
-                  />
-                  <InputNumber
-                    placeholder="Hoặc nhập ID NCC"
-                    min={1}
-                    value={nhaCungCapId}
-                    onChange={(value) => setNhaCungCapId(Number(value ?? 0) || undefined)}
-                    className="!w-40"
                   />
                   <Input
                     value={ghiChu}
@@ -635,9 +644,6 @@ export function KhoPage() {
                     className="!w-64"
                   />
                 </div>
-                <Text type="secondary" className="!mb-2 !block !text-xs">
-                  Chưa có API danh sách nhà cung cấp: danh sách trên được gom từ các phiếu đã có, bạn có thể nhập ID thủ công.
-                </Text>
 
                 <Input
                   allowClear

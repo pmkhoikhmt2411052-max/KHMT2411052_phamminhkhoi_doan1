@@ -9,5 +9,6 @@ export const adminDanhMucRouter = Router()
 
 adminDanhMucRouter.use(authenticate, requireRole(ROLE.ADMIN))
 
+adminDanhMucRouter.get('/', adminDanhMucController.cay)
 adminDanhMucRouter.post('/', adminDanhMucController.tao)
 adminDanhMucRouter.patch('/:id', adminDanhMucController.capNhat)
