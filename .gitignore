@@ -4,6 +4,9 @@ postman/
 # Nhật ký thư ở chế độ MAIL_TRANSPORT=log (chứa nội dung thư, không commit).
 backend/tmp/
 
+# Metadata Vercel tạo bởi CLI (không commit).
+.vercel/
+
 # Bảo vệ bí mật ở mọi cấp thư mục (giữ ngoại lệ cho file mẫu .env.example).
 .env
 .env.local
