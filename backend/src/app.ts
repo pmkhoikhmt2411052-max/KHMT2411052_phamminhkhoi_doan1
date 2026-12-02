@@ -1,4 +1,5 @@
 import express from 'express'
+import { env } from './config/env'
 import { errorHandler } from './middlewares/error-handler.middleware'
 import { notFoundHandler } from './middlewares/not-found.middleware'
 import { adminDanhMucRouter } from './routes/admin-danh-muc.routes'
@@ -22,6 +23,9 @@ import { thuNghiemRouter } from './routes/thu-nghiem.routes'
 
 export function createApp() {
   const app = express()
+
+  // Render đứng sau proxy: tin một lớp X-Forwarded-For để rate-limit/VNPay lấy đúng IP.
+  if (env.NODE_ENV === 'production') app.set('trust proxy', 1)
 
   app.disable('x-powered-by')
   app.use(express.json())

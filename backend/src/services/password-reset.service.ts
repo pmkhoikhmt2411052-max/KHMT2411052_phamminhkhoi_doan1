@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { env } from '../config/env'
+import { isPasswordResetEmailEnabled } from '../config/features'
 import { prisma } from '../config/prisma'
 import { ROLE } from '../constants/roles'
 import { AppError } from '../errors/app-error'
@@ -102,6 +103,14 @@ async function maskTiming(startedAt: number): Promise<void> {
  */
 export async function requestPasswordReset(input: RequestResetInput): Promise<MessageResult> {
   const startedAt = Date.now()
+
+  // Bản demo tắt email: không đọc DB, không tạo token, không gọi MailService,
+  // nhưng vẫn trả đúng thông báo chung để không lộ email có tồn tại hay không.
+  if (!isPasswordResetEmailEnabled()) {
+    await maskTiming(startedAt)
+    return { message: RESET_REQUEST_MESSAGE }
+  }
+
   const email = input.email.trim().toLowerCase()
   const ip = normalizeIp(input.ip)
   const allowedByLimiter = consumeResetRequest(ip, email)

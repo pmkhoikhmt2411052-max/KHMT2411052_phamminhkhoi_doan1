@@ -8,8 +8,10 @@
 // - Partial unique, exclusion, CHECK, trigger và index bổ sung nằm ở migration SQL thủ công.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  // Build TypeScript sang CommonJS cho Render; tránh import.meta trong output.
+  moduleFormat = "cjs"
 }
 
 datasource db {

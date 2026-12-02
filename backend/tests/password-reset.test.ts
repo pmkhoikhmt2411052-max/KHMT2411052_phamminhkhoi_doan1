@@ -190,6 +190,35 @@ describe('POST /api/auth/quen-mat-khau', () => {
     resetRateLimiterForTests()
     expect(consumeResetRequest('ip-a', 'a@example.com')).toBe(true)
   })
+
+  it('PASSWORD_RESET_EMAIL_ENABLED=false: vẫn 200, không tạo token, không gửi mail', async () => {
+    await registerCustomer()
+    vi.stubEnv('PASSWORD_RESET_EMAIL_ENABLED', 'false')
+    try {
+      const res = await request(app)
+        .post('/api/auth/quen-mat-khau')
+        .send({ email: EMAIL })
+        .expect(200)
+
+      expect(res.body).toEqual({ message: RESET_REQUEST_MESSAGE })
+      expect(await prisma.matKhauDatLai.count()).toBe(0)
+      expect(mailService.sendMail).not.toHaveBeenCalled()
+      expect(captured).toHaveLength(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('GET /api/health công bố cờ email reset và không lộ bí mật', async () => {
+    vi.stubEnv('PASSWORD_RESET_EMAIL_ENABLED', 'false')
+    try {
+      const res = await request(app).get('/api/health').expect(200)
+      expect(res.body.status).toBe('ok')
+      expect(res.body.features).toEqual({ passwordResetEmail: false })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })
 
 describe('POST /api/auth/dat-lai-mat-khau', () => {

@@ -1,10 +1,11 @@
 import { Alert, App, Button, Card, Form, Input, Typography } from 'antd'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AuthWave } from '../components/AuthWave'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { authService } from '../services/auth.service'
+import { systemService } from '../services/system.service'
 import { emailRule, requiredRule } from '../utils/formRules'
 
 const { Title, Text } = Typography
@@ -17,12 +18,36 @@ interface QuenMatKhauValues {
 const GENERIC_MESSAGE =
   'Nếu email tồn tại và đủ điều kiện, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu. Vui lòng kiểm tra hộp thư.'
 
+/** Bản demo Render Free tạm tắt email đặt lại mật khẩu. */
+const DEMO_DISABLED_MESSAGE =
+  'Chức năng khôi phục mật khẩu qua email tạm thời chưa khả dụng trên bản demo. Vui lòng liên hệ quản trị viên để được hỗ trợ.'
+
 export function QuenMatKhauPage() {
   const { message } = App.useApp()
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState<{ type: 'success' | 'warning'; text: string } | null>(null)
+  const [emailResetEnabled, setEmailResetEnabled] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    let active = true
+    systemService
+      .health()
+      .then((health) => {
+        if (active) setEmailResetEnabled(health.features.passwordResetEmail)
+      })
+      .catch(() => {
+        // Không đọc được cờ: giữ form hoạt động bình thường, backend vẫn trả thông báo chung.
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const onFinish = async (values: QuenMatKhauValues) => {
+    if (emailResetEnabled === false) {
+      setNotice({ type: 'warning', text: DEMO_DISABLED_MESSAGE })
+      return
+    }
     setLoading(true)
     setNotice(null)
     try {
@@ -56,6 +81,16 @@ export function QuenMatKhauPage() {
             Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu
           </Text>
 
+          {emailResetEnabled === false && (
+            <Alert
+              type="warning"
+              showIcon
+              message="Chức năng tạm thời chưa khả dụng"
+              description={DEMO_DISABLED_MESSAGE}
+              className="!mb-4"
+            />
+          )}
+
           {notice && (
             <Alert
               type={notice.type}
@@ -82,7 +117,14 @@ export function QuenMatKhauPage() {
                 prefix={<Icon name="mail" className="text-muted" />}
               />
             </Form.Item>
-            <Button type="primary" htmlType="submit" size="large" block loading={loading}>
+            <Button
+              type="primary"
+              htmlType="submit"
+              size="large"
+              block
+              loading={loading}
+              disabled={emailResetEnabled === false}
+            >
               Gửi hướng dẫn đặt lại
             </Button>
           </Form>
