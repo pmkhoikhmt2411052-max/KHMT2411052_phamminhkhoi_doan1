@@ -4,6 +4,8 @@ interface SanPhamImageProps {
   src: string | null
   alt: string
   className?: string
+  /** `cover` giữ hành vi cũ; `contain` hợp với khung bìa sách để không cắt ảnh. */
+  fit?: 'cover' | 'contain'
 }
 
 /** Minh họa sách dùng khi sản phẩm chưa có ảnh bìa (không dùng chữ cái đơn điệu). */
@@ -36,7 +38,7 @@ function BookPlaceholder() {
  * Ảnh bìa sản phẩm. Backend trả `hinhAnh` có thể là null (seed chưa có ảnh),
  * nên luôn có khung thay thế đẹp mắt để trang gọn và chụp ảnh báo cáo được.
  */
-export function SanPhamImage({ src, alt, className = '' }: SanPhamImageProps) {
+export function SanPhamImage({ src, alt, className = '', fit = 'cover' }: SanPhamImageProps) {
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -57,6 +59,12 @@ export function SanPhamImage({ src, alt, className = '' }: SanPhamImageProps) {
   }
 
   return (
-    <img src={src} alt={alt} className={`object-cover ${className}`} onError={() => setFailed(true)} />
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      className={`${fit === 'contain' ? 'object-contain' : 'object-cover'} ${className}`}
+      onError={() => setFailed(true)}
+    />
   )
 }

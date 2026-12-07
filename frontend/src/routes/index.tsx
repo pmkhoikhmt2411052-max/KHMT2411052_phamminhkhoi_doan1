@@ -46,13 +46,14 @@ export function AppRoutes() {
       <Route path="/login" element={<Navigate to="/dang-nhap" replace />} />
       <Route path="/khong-co-quyen" element={<ForbiddenPage />} />
 
-      {/* UC11 — duyệt sản phẩm công khai, không cần token. */}
+      {/* UC11 — storefront công khai: trang chủ, danh sách và chi tiết sản phẩm. */}
       <Route element={<PublicLayout />}>
+        <Route path="/" element={<HomePage />} />
         <Route path="/san-pham" element={<SanPhamListPage />} />
         <Route path="/san-pham/:id" element={<SanPhamChiTietPage />} />
       </Route>
 
-      {/* Trang chủ là trang công khai theo UC11 — mở cho mọi vai trò đã đăng nhập. */}
+      {/* Giỏ hàng vẫn yêu cầu đăng nhập; giữ AppLayout cho khu vực nội bộ. */}
       <Route
         element={
           <RequireAuth
@@ -62,7 +63,6 @@ export function AppRoutes() {
           </RequireAuth>
         }
       >
-        <Route path="/" element={<HomePage />} />
         <Route path="/gio-hang" element={<GioHangPage />} />
       </Route>
       {/* UC13/UC14 — chỉ khách hàng; RequireAuth giữ lại đường dẫn để quay lại sau đăng nhập. */}

@@ -176,18 +176,9 @@ export function AppLayout() {
             <Outlet />
           </Content>
           <Footer className="!border-t !border-line !bg-white !py-4">
-            <div className="flex flex-col items-center justify-between gap-2 text-sm text-muted sm:flex-row">
-              <div className="flex items-center gap-2">
-                <Logo className="h-8" />
-                <span>© 2026 BookMark. Tất cả quyền được bảo lưu.</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <span>Chính sách bảo mật</span>
-                <span className="text-line">|</span>
-                <span>Điều khoản dịch vụ</span>
-                <span className="text-line">|</span>
-                <a href="mailto:contact@bookmark.local" className="hover:text-primary">Liên hệ</a>
-              </div>
+            <div className="flex items-center gap-2 text-sm text-muted">
+              <Logo className="h-8" />
+              <span>© 2026 BookMark. Tất cả quyền được bảo lưu.</span>
             </div>
           </Footer>
         </Layout>

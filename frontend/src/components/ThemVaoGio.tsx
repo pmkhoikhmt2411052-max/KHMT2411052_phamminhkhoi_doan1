@@ -11,10 +11,17 @@ interface ThemVaoGioProps {
   sanPhamId: string
   disabled?: boolean
   size?: 'small' | 'middle' | 'large'
+  /** Hợp đồng POST /api/gio-hang/chi-tiet hỗ trợ soLuong 1..9999; mặc định giữ hành vi cũ. */
+  quantity?: number
 }
 
 /** UC12 — nút thêm vào giỏ; guest đi đăng nhập, vai trò khác ẩn nút. */
-export function ThemVaoGio({ sanPhamId, disabled = false, size = 'middle' }: ThemVaoGioProps) {
+export function ThemVaoGio({
+  sanPhamId,
+  disabled = false,
+  size = 'middle',
+  quantity = 1,
+}: ThemVaoGioProps) {
   const { message } = App.useApp()
   const navigate = useNavigate()
   const { status, role } = useAuth()
@@ -30,7 +37,7 @@ export function ThemVaoGio({ sanPhamId, disabled = false, size = 'middle' }: The
     }
     setLoading(true)
     try {
-      await gioHangService.them(sanPhamId, 1)
+      await gioHangService.them(sanPhamId, quantity)
       await refresh()
       message.success('Đã thêm vào giỏ hàng')
     } catch (error) {

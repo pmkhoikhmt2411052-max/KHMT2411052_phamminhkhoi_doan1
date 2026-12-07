@@ -1,106 +1,166 @@
-import { Alert, Button, Card, Empty, Input, Pagination, Select, Spin, Tag, Typography } from 'antd'
-import { useEffect, useState } from 'react'
+import { Button, Card, Drawer, Pagination, Select, Tag } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { DatTruocButton } from '../components/DatTruocButton'
 import { Icon } from '../components/Icon'
-import { SanPhamImage } from '../components/SanPhamImage'
-import { ThemVaoGio } from '../components/ThemVaoGio'
+import { ProductFilterPanel } from '../components/ProductFilterPanel'
+import { StoreProductGrid } from '../components/StoreProductGrid'
 import { ApiError } from '../services/api'
 import {
   catalogService,
   LOAI_SAN_PHAM,
+  tenLoaiSanPham,
   type DanhMucNode,
-  type ListSanPhamParams,
   type LoaiSanPham,
   type PaginationDto,
   type SanPhamPublicDto,
   type SapXepTheo,
   type ThuTuSapXep,
 } from '../services/catalog.service'
-import { formatMoneyWhole } from '../utils/money'
 
-const { Title, Text } = Typography
+const DEFAULT_PAGE_SIZE = 12
+const PAGE_SIZE_OPTIONS = [12, 24, 36, 60]
 
-const sortOptions: Array<{ value: SapXepTheo; label: string }> = [
-  { value: 'ngayTao', label: 'Mới nhất' },
-  { value: 'gia', label: 'Giá bán' },
-  { value: 'ten', label: 'Tên sản phẩm' },
-]
+/** Giữ đúng palette Royal Blue thay vì preset blue mặc định của Ant Design. */
+const FILTER_TAG_STYLE = {
+  background: '#EAF0FF',
+  color: '#183BFF',
+  borderColor: '#D9E4FF',
+} as const
 
-const orderOptions: Array<{ value: ThuTuSapXep; label: string }> = [
-  { value: 'desc', label: 'Giảm dần' },
-  { value: 'asc', label: 'Tăng dần' },
-]
+/** Lưới 2 cột mobile, 3 cột desktop cạnh sidebar lọc. */
+const LIST_GRID_CLASS = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3'
 
-function flattenCategories(nodes: DanhMucNode[], depth = 0): Array<{ id: number; tenDanhMuc: string; depth: number }> {
-  return nodes.flatMap((node) => [
-    { id: node.id, tenDanhMuc: node.tenDanhMuc, depth },
-    ...flattenCategories(node.con, depth + 1),
-  ])
+interface ListQuery {
+  q: string
+  danhMucId?: number
+  loaiSp?: LoaiSanPham
+  sort: SapXepTheo
+  order: ThuTuSapXep
+  page: number
+  pageSize: number
 }
 
-/** UC11 — danh sách sản phẩm công khai theo mockup: sidebar danh mục + lưới card. */
+/** Giá trị sort/order gửi Backend đúng hợp đồng: gia|ten|ngayTao và asc|desc. */
+const SORT_OPTIONS: Array<{
+  value: string
+  label: string
+  sort: SapXepTheo
+  order: ThuTuSapXep
+}> = [
+  { value: 'ngayTao:desc', label: 'Mới nhất', sort: 'ngayTao', order: 'desc' },
+  { value: 'gia:asc', label: 'Giá thấp đến cao', sort: 'gia', order: 'asc' },
+  { value: 'gia:desc', label: 'Giá cao đến thấp', sort: 'gia', order: 'desc' },
+  { value: 'ten:asc', label: 'Tên A → Z', sort: 'ten', order: 'asc' },
+  { value: 'ten:desc', label: 'Tên Z → A', sort: 'ten', order: 'desc' },
+  { value: 'ngayTao:asc', label: 'Cũ nhất', sort: 'ngayTao', order: 'asc' },
+]
+
+function positiveInt(raw: string | null): number | undefined {
+  if (!raw) return undefined
+  const value = Number(raw)
+  return Number.isInteger(value) && value > 0 ? value : undefined
+}
+
+/** Đọc URL thành bộ lọc hợp lệ; giá trị lạ quay về mặc định, không gửi tham số lạ xuống API. */
+function parseQuery(params: URLSearchParams): ListQuery {
+  const rawSort = params.get('sort')
+  const sort: SapXepTheo =
+    rawSort === 'gia' || rawSort === 'ten' || rawSort === 'ngayTao' ? rawSort : 'ngayTao'
+
+  const rawLoai = params.get('loaiSp')
+  const loaiSp =
+    rawLoai && LOAI_SAN_PHAM.some((item) => item.value === rawLoai)
+      ? (rawLoai as LoaiSanPham)
+      : undefined
+
+  const rawPageSize = positiveInt(params.get('pageSize'))
+  const pageSize =
+    rawPageSize && PAGE_SIZE_OPTIONS.includes(rawPageSize) ? rawPageSize : DEFAULT_PAGE_SIZE
+
+  return {
+    q: params.get('q')?.trim() ?? '',
+    danhMucId: positiveInt(params.get('danhMucId')),
+    loaiSp,
+    sort,
+    order: params.get('order') === 'asc' ? 'asc' : 'desc',
+    page: positiveInt(params.get('page')) ?? 1,
+    pageSize,
+  }
+}
+
+function findCategory(nodes: DanhMucNode[], id?: number): DanhMucNode | null {
+  if (id === undefined) return null
+  for (const node of nodes) {
+    if (node.id === id) return node
+    const found = findCategory(node.con, id)
+    if (found) return found
+  }
+  return null
+}
+
+/**
+ * UC11 — trang khám phá sản phẩm công khai.
+ * URL là nguồn dữ liệu duy nhất cho bộ lọc/sắp xếp/phân trang để refresh và Back/Forward luôn đúng.
+ */
 export function SanPhamListPage() {
-  const [searchParams] = useSearchParams()
-  const [keyword, setKeyword] = useState('')
-  const [q, setQ] = useState('')
-  const [danhMucId, setDanhMucId] = useState<number | undefined>()
-  const [loaiSp, setLoaiSp] = useState<LoaiSanPham | undefined>()
-  const [sort, setSort] = useState<SapXepTheo>('ngayTao')
-  const [order, setOrder] = useState<ThuTuSapXep>('desc')
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(12)
-  const [reloadKey, setReloadKey] = useState(0)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const query = useMemo(() => parseQuery(searchParams), [searchParams])
 
   const [categories, setCategories] = useState<DanhMucNode[]>([])
+  const [categoriesLoading, setCategoriesLoading] = useState(true)
+  const [categoriesError, setCategoriesError] = useState('')
+  const [categoriesReloadKey, setCategoriesReloadKey] = useState(0)
+
   const [products, setProducts] = useState<SanPhamPublicDto[]>([])
   const [pagination, setPagination] = useState<PaginationDto>({
     page: 1,
-    pageSize: 12,
+    pageSize: DEFAULT_PAGE_SIZE,
     total: 0,
     totalPages: 0,
   })
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-
-  // Mega menu dẫn tới /san-pham?danhMucId=... — backend đã gồm cả danh mục con.
-  useEffect(() => {
-    const raw = searchParams.get('danhMucId')
-    const parsed = raw ? Number(raw) : NaN
-    setDanhMucId(Number.isInteger(parsed) && parsed > 0 ? parsed : undefined)
-    setPage(1)
-  }, [searchParams])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setQ(keyword.trim())
-      setPage(1)
-    }, 300)
-    return () => window.clearTimeout(timer)
-  }, [keyword])
+  const [reloadKey, setReloadKey] = useState(0)
+  const [filterOpen, setFilterOpen] = useState(false)
 
   useEffect(() => {
     let active = true
+    setCategoriesLoading(true)
+    setCategoriesError('')
     catalogService
       .danhMuc()
       .then((rows) => {
         if (active) setCategories(rows)
       })
-      .catch(() => {
-        if (active) setCategories([])
+      .catch((caught: unknown) => {
+        if (!active) return
+        setCategories([])
+        setCategoriesError(
+          caught instanceof ApiError ? caught.message : 'Không tải được danh mục sản phẩm',
+        )
+      })
+      .finally(() => {
+        if (active) setCategoriesLoading(false)
       })
     return () => {
       active = false
     }
-  }, [])
+  }, [categoriesReloadKey])
 
   useEffect(() => {
     let active = true
     setLoading(true)
     setError('')
-    const params: ListSanPhamParams = { page, pageSize, q: q || undefined, danhMucId, loaiSp, sort, order }
     catalogService
-      .danhSach(params)
+      .danhSach({
+        page: query.page,
+        pageSize: query.pageSize,
+        q: query.q || undefined,
+        danhMucId: query.danhMucId,
+        loaiSp: query.loaiSp,
+        sort: query.sort,
+        order: query.order,
+      })
       .then((result) => {
         if (!active) return
         setProducts(result.data)
@@ -109,6 +169,7 @@ export function SanPhamListPage() {
       .catch((caught: unknown) => {
         if (!active) return
         setProducts([])
+        setPagination({ page: 1, pageSize: query.pageSize, total: 0, totalPages: 0 })
         setError(caught instanceof ApiError ? caught.message : 'Không tải được danh sách sản phẩm')
       })
       .finally(() => {
@@ -117,171 +178,301 @@ export function SanPhamListPage() {
     return () => {
       active = false
     }
-  }, [q, danhMucId, loaiSp, sort, order, page, pageSize, reloadKey])
+    // Chỉ các trường ảnh hưởng request mới được đưa vào deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    query.q,
+    query.danhMucId,
+    query.loaiSp,
+    query.sort,
+    query.order,
+    query.page,
+    query.pageSize,
+    reloadKey,
+  ])
 
-  const chipClass = (active: boolean) =>
-    `rounded-full px-4 py-1.5 text-sm font-medium transition ${
-      active ? 'bg-primary text-white' : 'border border-line bg-white text-muted hover:border-primary/40 hover:text-primary'
-    }`
+  /** Ghi bộ lọc mới lên URL (push history để Back/Forward hoạt động). */
+  const updateQuery = (patch: Partial<ListQuery>, options: { resetPage?: boolean } = {}) => {
+    const next: ListQuery = { ...query, ...patch }
+    if (options.resetPage !== false) next.page = 1
+
+    const params = new URLSearchParams()
+    if (next.q) params.set('q', next.q)
+    if (next.danhMucId !== undefined) params.set('danhMucId', String(next.danhMucId))
+    if (next.loaiSp) params.set('loaiSp', next.loaiSp)
+    // Mặc định Backend là ngayTao/desc nên chỉ ghi khi khác mặc định.
+    if (next.sort !== 'ngayTao' || next.order !== 'desc') {
+      params.set('sort', next.sort)
+      params.set('order', next.order)
+    }
+    if (next.page > 1) params.set('page', String(next.page))
+    if (next.pageSize !== DEFAULT_PAGE_SIZE) params.set('pageSize', String(next.pageSize))
+
+    setSearchParams(params)
+  }
+
+  const clearAll = () => setSearchParams(new URLSearchParams())
+
+  const currentCategory = useMemo(
+    () => findCategory(categories, query.danhMucId),
+    [categories, query.danhMucId],
+  )
+  const loaiLabel = query.loaiSp ? tenLoaiSanPham(query.loaiSp) : undefined
+  const activeFilterCount =
+    (query.q ? 1 : 0) + (query.danhMucId !== undefined ? 1 : 0) + (query.loaiSp ? 1 : 0)
+  const hasFilters = activeFilterCount > 0
+
+  const pageTitle = query.q
+    ? `Kết quả cho “${query.q}”`
+    : (currentCategory?.tenDanhMuc ?? loaiLabel ?? 'Tất cả sản phẩm')
+  const pageDescription =
+    currentCategory?.moTa ??
+    (query.q
+      ? 'Tìm theo tên sách, tác giả, mã sản phẩm hoặc ISBN.'
+      : 'Khám phá sách, truyện tranh và đồ dùng học tập tại BookMark.')
+
+  const countLabel = loading ? 'Đang tải…' : error ? '—' : `${pagination.total} sản phẩm`
+  const outOfRange =
+    !loading && !error && products.length === 0 && pagination.total > 0
+  const rangeLabel =
+    loading || error
+      ? 'Đang tải sản phẩm…'
+      : outOfRange
+        ? 'Trang hiện tại không có sản phẩm'
+        : pagination.total === 0
+          ? 'Không có sản phẩm'
+          : `Hiển thị ${(query.page - 1) * query.pageSize + 1}–${Math.min(
+              query.page * query.pageSize,
+              pagination.total,
+            )} trong ${pagination.total} sản phẩm`
+  const emptyText = outOfRange
+    ? 'Trang này không còn sản phẩm. Vui lòng quay lại trang đầu.'
+    : hasFilters
+      ? 'Không tìm thấy sản phẩm phù hợp với bộ lọc hiện tại.'
+      : 'Chưa có sản phẩm để hiển thị.'
+  const emptyAction = outOfRange ? (
+    <Button onClick={() => updateQuery({ page: 1 }, { resetPage: false })}>Về trang đầu</Button>
+  ) : hasFilters ? (
+    <Button onClick={clearAll}>Xóa tất cả bộ lọc</Button>
+  ) : undefined
+
+  const currentSortValue = `${query.sort}:${query.order}`
+  const sortSelectOptions = SORT_OPTIONS.map(({ value, label }) => ({ value, label }))
+
+  const filterPanel = (
+    <ProductFilterPanel
+      categories={categories}
+      categoriesLoading={categoriesLoading}
+      categoriesError={categoriesError}
+      onRetryCategories={() => setCategoriesReloadKey((value) => value + 1)}
+      danhMucId={query.danhMucId}
+      loaiSp={query.loaiSp}
+      onCategoryChange={(id) => updateQuery({ danhMucId: id })}
+      onLoaiChange={(loai) => updateQuery({ loaiSp: loai })}
+    />
+  )
 
   return (
     <div className="space-y-5">
-      <div>
-        <Title level={2} className="!mb-1 !text-primary">
-          Sản phẩm BookMark
-        </Title>
-        <Text type="secondary">Khám phá những cuốn sách hay nhất dành cho bạn.</Text>
+      {/* Breadcrumb */}
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm">
+        <Link to="/" className="text-muted transition hover:text-primary">
+          Trang chủ
+        </Link>
+        <Icon name="chevron" size={12} className="text-muted/60" />
+        <Link
+          to="/san-pham"
+          className={
+            currentCategory
+              ? 'text-muted transition hover:text-primary'
+              : 'font-semibold text-ink'
+          }
+        >
+          Sản phẩm
+        </Link>
+        {currentCategory && (
+          <>
+            <Icon name="chevron" size={12} className="text-muted/60" />
+            <span className="font-semibold text-ink">{currentCategory.tenDanhMuc}</span>
+          </>
+        )}
+      </nav>
+
+      {/* Tiêu đề + tổng kết quả */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold leading-tight text-ink sm:text-3xl">{pageTitle}</h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-muted">{pageDescription}</p>
+        </div>
+        <span className="inline-flex shrink-0 items-center rounded-full bg-surface px-3 py-1 text-sm font-semibold text-primary">
+          {countLabel}
+        </span>
       </div>
 
-      <Card size="small" className="!border-line">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          <Input
-            allowClear
-            size="large"
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder="Tìm kiếm sản phẩm..."
-            prefix={<Icon name="search" className="text-muted" />}
-            className="flex-1"
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <button className={chipClass(sort === 'ngayTao' && order === 'desc')} onClick={() => { setSort('ngayTao'); setOrder('desc'); setPage(1) }}>
-              Sách mới
-            </button>
-            <Select
-              allowClear
-              options={LOAI_SAN_PHAM}
-              value={loaiSp}
-              onChange={(value) => { setLoaiSp(value); setPage(1) }}
-              placeholder="Tất cả loại"
-              className="!w-36"
-            />
-            <Select
-              options={sortOptions}
-              value={sort}
-              onChange={(value) => { setSort(value); setPage(1) }}
-              className="!w-32"
-            />
-            <Select
-              options={orderOptions}
-              value={order}
-              onChange={(value) => { setOrder(value); setPage(1) }}
-              className="!w-28"
-            />
-          </div>
-        </div>
-      </Card>
-
-      {error && (
-        <Alert
-          type="error"
-          showIcon
-          message={error}
-          action={<Button size="small" onClick={() => setReloadKey((current) => current + 1)}>Thử lại</Button>}
-        />
-      )}
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <Card size="small" title={<span className="text-primary">Danh mục</span>} className="lg:col-span-3">
-          <div className="space-y-1">
-            <button
-              onClick={() => { setDanhMucId(undefined); setPage(1) }}
-              className={`flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm transition ${
-                danhMucId === undefined ? 'bg-surface font-semibold text-primary' : 'text-ink hover:bg-surface'
-              }`}
-            >
-              <Icon name="book" size={15} />
-              Tất cả danh mục
-            </button>
-            {flattenCategories(categories).map((category) => (
-              <button
-                key={category.id}
-                onClick={() => { setDanhMucId(category.id); setPage(1) }}
-                style={{ paddingLeft: `${8 + category.depth * 14}px` }}
-                className={`flex w-full items-center gap-2 rounded-md py-2 text-left text-sm transition ${
-                  danhMucId === category.id ? 'bg-surface font-semibold text-primary' : 'text-ink hover:bg-surface'
-                }`}
-              >
-                <Icon name="chevron" size={13} />
-                <span className="truncate">{category.tenDanhMuc}</span>
-              </button>
-            ))}
-          </div>
-          <Text type="secondary" className="!mt-3 !block !text-xs">
-            Chọn danh mục cha sẽ gồm cả danh mục con.
-          </Text>
-        </Card>
-
-        <div className="lg:col-span-9">
-          <Spin spinning={loading}>
-            {!loading && products.length === 0 && !error ? (
-              <Card>
-                <Empty description="Không tìm thấy sản phẩm. Hãy đổi từ khóa hoặc bộ lọc." />
-              </Card>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {products.map((product) => (
-                  <Card
-                    key={product.id}
-                    hoverable
-                    size="small"
-                    cover={
-                      <Link to={`/san-pham/${product.id}`}>
-                        <SanPhamImage src={product.hinhAnh} alt={product.tenSp} className="h-44 w-full" />
-                      </Link>
-                    }
-                    className="overflow-hidden !border-line transition hover:!border-primary/40 hover:!shadow-lg"
-                  >
-                    <Card.Meta
-                      title={
-                        <Link to={`/san-pham/${product.id}`} className="text-ink hover:text-primary">
-                          {product.tenSp}
-                        </Link>
-                      }
-                      description={
-                        <div className="space-y-2">
-                          <div className="flex flex-wrap gap-1">
-                            <Tag color="blue">{product.danhMuc.tenDanhMuc}</Tag>
-                            <Tag color={product.conHang ? 'green' : 'red'}>
-                              {product.conHang ? 'Còn hàng' : 'Hết hàng'}
-                            </Tag>
-                          </div>
-                          <div className="text-lg font-semibold text-primary">{formatMoneyWhole(product.giaBan)}</div>
-                          <div className="text-xs text-muted">
-                            {product.tacGia ? `${product.tacGia} · ` : ''}
-                            {product.maSp}
-                          </div>
-                        </div>
-                      }
-                    />
-                    <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-                      <ThemVaoGio sanPhamId={product.id} disabled={!product.conHang} size="small" />
-                      <DatTruocButton sanPhamId={product.id} conHang={product.conHang} size="small" />
-                    </div>
-                  </Card>
-                ))}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Sidebar lọc desktop */}
+        <aside className="hidden lg:col-span-3 lg:block">
+          <div className="lg:sticky lg:top-32">
+            <Card className="!border-line" styles={{ body: { padding: 16 } }}>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-ink">Bộ lọc</h2>
+                {hasFilters && (
+                  <Button type="link" size="small" className="!px-0" onClick={clearAll}>
+                    Xóa tất cả
+                  </Button>
+                )}
               </div>
-            )}
-          </Spin>
+              {filterPanel}
+            </Card>
+          </div>
+        </aside>
 
-          {pagination.total > 0 && (
-            <div className="mt-4 flex justify-end">
+        <div className="min-w-0 space-y-4 lg:col-span-9">
+          {/* Nút lọc mobile + tổng kết */}
+          <div className="flex items-center gap-2 lg:hidden">
+            <Button icon={<Icon name="menu" size={16} />} onClick={() => setFilterOpen(true)}>
+              Bộ lọc
+              {activeFilterCount > 0 && (
+                <span className="ml-1 rounded-full bg-primary px-1.5 text-xs font-semibold text-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </Button>
+            <span className="ml-auto text-sm text-muted">
+              {loading ? 'Đang tải…' : `${pagination.total} sản phẩm`}
+            </span>
+          </div>
+
+          {/* Thanh công cụ: sắp xếp + số sản phẩm mỗi trang */}
+          <div className="flex flex-col gap-2 rounded-xl border border-line bg-white px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="hidden text-sm text-muted lg:block">{rangeLabel}</p>
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1 sm:flex-none">
+                <Select
+                  aria-label="Sắp xếp sản phẩm"
+                  value={currentSortValue}
+                  options={sortSelectOptions}
+                  onChange={(value: string) => {
+                    const option = SORT_OPTIONS.find((item) => item.value === value)
+                    if (option) updateQuery({ sort: option.sort, order: option.order })
+                  }}
+                  className="w-full sm:!w-52"
+                />
+              </div>
+              <Select<number>
+                aria-label="Số sản phẩm mỗi trang"
+                value={query.pageSize}
+                options={PAGE_SIZE_OPTIONS.map((size) => ({
+                  value: size,
+                  label: `${size} / trang`,
+                }))}
+                onChange={(size) => updateQuery({ pageSize: size })}
+                className="!w-[112px] shrink-0"
+              />
+            </div>
+          </div>
+
+          {/* Chip bộ lọc đang chọn */}
+          {hasFilters && (
+            <div className="flex flex-wrap items-center gap-2">
+              {query.q && (
+                <Tag
+                  closable
+                  style={FILTER_TAG_STYLE}
+                  onClose={(event) => {
+                    event.preventDefault()
+                    updateQuery({ q: '' })
+                  }}
+                >
+                  Từ khóa: {query.q}
+                </Tag>
+              )}
+              {query.danhMucId !== undefined && (
+                <Tag
+                  closable
+                  style={FILTER_TAG_STYLE}
+                  onClose={(event) => {
+                    event.preventDefault()
+                    updateQuery({ danhMucId: undefined })
+                  }}
+                >
+                  {currentCategory?.tenDanhMuc ?? `Danh mục #${query.danhMucId}`}
+                </Tag>
+              )}
+              {loaiLabel && (
+                <Tag
+                  closable
+                  style={FILTER_TAG_STYLE}
+                  onClose={(event) => {
+                    event.preventDefault()
+                    updateQuery({ loaiSp: undefined })
+                  }}
+                >
+                  Loại: {loaiLabel}
+                </Tag>
+              )}
+              <button
+                type="button"
+                onClick={clearAll}
+                className="text-sm font-semibold text-primary transition hover:text-primary-hover"
+              >
+                Xóa tất cả
+              </button>
+            </div>
+          )}
+
+          <StoreProductGrid
+            products={products}
+            loading={loading}
+            error={error}
+            onRetry={() => setReloadKey((value) => value + 1)}
+            emptyText={emptyText}
+            emptyAction={emptyAction}
+            skeletonCount={Math.min(query.pageSize, 12)}
+            gridClassName={LIST_GRID_CLASS}
+          />
+
+          {pagination.total > 0 && !error && !outOfRange && (
+            <div className="flex flex-col items-center justify-between gap-2 border-t border-line pt-4 sm:flex-row">
+              <p className="text-sm text-muted">
+                Trang {pagination.page} / {Math.max(pagination.totalPages, 1)}
+              </p>
               <Pagination
-                current={pagination.page}
-                pageSize={pagination.pageSize}
+                current={query.page}
+                pageSize={query.pageSize}
                 total={pagination.total}
-                pageSizeOptions={[12, 24, 36, 60]}
-                showSizeChanger
-                showTotal={(total) => `Tổng ${total} sản phẩm`}
-                onChange={(nextPage, nextSize) => {
-                  setPage(nextSize === pageSize ? nextPage : 1)
-                  setPageSize(nextSize)
-                }}
+                showSizeChanger={false}
+                showLessItems
+                responsive
+                onChange={(nextPage) =>
+                  updateQuery({ page: nextPage }, { resetPage: false })
+                }
               />
             </div>
           )}
         </div>
       </div>
+
+      {/* Drawer lọc mobile */}
+      <Drawer
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        placement="right"
+        width={340}
+        title="Bộ lọc sản phẩm"
+        footer={
+          <div className="flex items-center justify-between gap-2">
+            <Button onClick={clearAll} disabled={!hasFilters}>
+              Xóa tất cả
+            </Button>
+            <Button type="primary" onClick={() => setFilterOpen(false)}>
+              {loading ? 'Xem kết quả' : `Xem ${pagination.total} sản phẩm`}
+            </Button>
+          </div>
+        }
+      >
+        {filterPanel}
+      </Drawer>
     </div>
   )
 }
