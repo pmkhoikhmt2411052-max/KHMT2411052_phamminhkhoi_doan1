@@ -1,6 +1,7 @@
-import { Alert, Button, Card, Col, List, Row, Space, Spin, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, List, Result, Row, Space, Spin, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { Icon } from '../components/Icon'
 import { useCart } from '../routes/CartContext'
 import { donHangService, type DonHangDto } from '../services/don-hang.service'
 import { isPaymentUrl, thanhToanService } from '../services/thanh-toan.service'
@@ -25,7 +26,7 @@ function tinhTrangThai(order: DonHangDto | null): TrangThaiHienThi {
   if (!order) {
     return {
       tieuDe: 'Chưa có thông tin đơn hàng',
-      moTa: 'Vui lòng cung cấp mã đơn hợp lệ.',
+      moTa: 'Vui lòng cung cấp mã đơn hợp lệ để xem kết quả thanh toán.',
       loai: 'info',
       coTheThanhToanLai: false,
     }
@@ -34,28 +35,28 @@ function tinhTrangThai(order: DonHangDto | null): TrangThaiHienThi {
     case 'DA_THANH_TOAN':
       return {
         tieuDe: 'Thanh toán thành công',
-        moTa: 'Máy chủ đã xác nhận kết quả từ VNPay. Tồn kho và điểm tích lũy đã được cập nhật.',
+        moTa: 'Máy chủ đã xác nhận kết quả từ VNPAY. Tồn kho và điểm tích lũy đã được cập nhật.',
         loai: 'success',
         coTheThanhToanLai: false,
       }
     case 'CHO_HOAN_TIEN':
       return {
-        tieuDe: 'Khoản thanh toán cần xử lý hoàn tiền/đối soát',
-        moTa: 'Giao dịch cần được đối soát và xử lý hoàn tiền thủ công. Vui lòng liên hệ cửa hàng.',
+        tieuDe: 'Khoản thanh toán đang chờ hoàn tiền/đối soát',
+        moTa: 'Giao dịch cần được đối soát và xử lý hoàn tiền thủ công. Vui lòng liên hệ cửa hàng để được hỗ trợ.',
         loai: 'warning',
         coTheThanhToanLai: false,
       }
     case 'DA_HOAN_TIEN':
       return {
         tieuDe: 'Đơn đã hoàn tiền',
-        moTa: 'Khoản thanh toán đã được hoàn trả.',
+        moTa: 'Khoản thanh toán đã được hoàn trả theo xác nhận của máy chủ.',
         loai: 'info',
         coTheThanhToanLai: false,
       }
     case 'DA_HUY':
       return {
         tieuDe: 'Đơn đã hủy',
-        moTa: 'Đơn hàng đã bị hủy, không thể tiếp tục thanh toán.',
+        moTa: 'Đơn hàng đã bị hủy hoặc hết thời gian giữ đơn, không thể tiếp tục thanh toán.',
         loai: 'error',
         coTheThanhToanLai: false,
       }
@@ -70,7 +71,7 @@ function tinhTrangThai(order: DonHangDto | null): TrangThaiHienThi {
       }
       return {
         tieuDe: 'Đang chờ VNPAY xác nhận',
-        moTa: 'Chưa nhận được xác nhận từ cổng thanh toán. Trạng thái sẽ được cập nhật khi VNPay gửi kết quả về máy chủ.',
+        moTa: 'Chưa nhận được xác nhận từ cổng thanh toán. Trạng thái sẽ được cập nhật khi VNPAY gửi kết quả về máy chủ.',
         loai: 'info',
         coTheThanhToanLai: false,
       }
@@ -85,8 +86,9 @@ function tinhTrangThai(order: DonHangDto | null): TrangThaiHienThi {
 }
 
 /**
- * UC14 bước 2 — trang kết quả. Không đọc cờ success/loi trên query để kết luận;
+ * Phase 4.3 — trang kết quả. Không đọc cờ success/loi trên query để kết luận;
  * mọi trạng thái được đọc lại từ GET /api/don-hang/:id.
+ * IPN vẫn là nguồn xác nhận thanh toán duy nhất; trang này chỉ đọc dữ liệu.
  */
 export function KetQuaThanhToanPage() {
   const [params] = useSearchParams()
@@ -184,36 +186,59 @@ export function KetQuaThanhToanPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-5">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-muted">
+        <Link to="/" className="transition hover:text-primary">
+          Trang chủ
+        </Link>
+        <Icon name="chevron" size={12} />
+        <Link to="/don-hang" className="transition hover:text-primary">
+          Đơn hàng của tôi
+        </Link>
+        <Icon name="chevron" size={12} />
+        <span className="font-medium text-ink">Kết quả thanh toán</span>
+      </nav>
+
       <div>
-        <Title level={3} className="!mb-0 !text-primary">
+        <Title level={2} className="!mb-1 !text-primary">
           Kết quả thanh toán
         </Title>
         <Text type="secondary">
-          Trạng thái được đọc từ máy chủ, không dựa vào tham số trên đường dẫn.
+          Trạng thái được đọc từ máy chủ BookMark, không dựa vào tham số trên đường dẫn.
         </Text>
       </div>
 
       {error && <Alert type="error" showIcon message={error} />}
       {retryError && <Alert type="error" showIcon message={retryError} />}
 
-      <Alert
-        type={hienThi.loai}
-        showIcon
-        message={hienThi.tieuDe}
-        description={hienThi.moTa}
-        action={
-          <Button size="small" loading={refreshing} disabled={!donHangId} onClick={() => void kiemTraLai()}>
-            Kiểm tra lại
-          </Button>
-        }
-      />
+      <Card className="!border-line">
+        <Result
+          status={hienThi.loai}
+          title={hienThi.tieuDe}
+          subTitle={hienThi.moTa}
+          extra={
+            <Space wrap className="justify-center">
+              <Button loading={refreshing} disabled={!donHangId} onClick={() => void kiemTraLai()}>
+                Kiểm tra lại
+              </Button>
+              {order && (
+                <Link to={`/don-hang/${order.id}`}>
+                  <Button type="primary">Xem đơn hàng</Button>
+                </Link>
+              )}
+              <Link to="/san-pham">
+                <Button>Tiếp tục mua sắm</Button>
+              </Link>
+            </Space>
+          }
+        />
+      </Card>
 
       {dangChoXacNhan && (
         <Alert
           type="info"
           showIcon
-          message="Đang chờ VNPay xác nhận"
+          message="Đang chờ VNPAY xác nhận"
           description={`Tự kiểm tra ${pollCount}/${MAX_POLLS} lần, mỗi ${POLL_MS / 1000} giây. Bạn cũng có thể bấm “Kiểm tra lại” bất kỳ lúc nào.`}
         />
       )}
@@ -238,8 +263,8 @@ export function KetQuaThanhToanPage() {
       )}
 
       {order && (
-        <Row gutter={[16, 16]}>
-          <Col xs={24} md={10}>
+        <Row gutter={[20, 20]}>
+          <Col xs={24} lg={10}>
             <Card className="!border-line" title="Thông tin đơn hàng">
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between gap-3">
@@ -251,24 +276,52 @@ export function KetQuaThanhToanPage() {
                   <Tag>{orderStatusLabel(order.trangThai)}</Tag>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <Text type="secondary">Thanh toán</Text>
+                  <Text type="secondary">Kênh bán</Text>
+                  <Text>{order.kenhBan === 'ONLINE' ? 'Trực tuyến' : 'Tại quầy'}</Text>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <Text type="secondary">Phương thức</Text>
                   <Text>{paymentMethodLabel(order.thanhToan?.phuongThuc)}</Text>
                 </div>
                 <div className="flex justify-between gap-3">
                   <Text type="secondary">Trạng thái giao dịch</Text>
                   <Text>{paymentStatusLabel(order.thanhToan?.trangThai)}</Text>
                 </div>
+                {order.thanhToan?.maGiaoDich && (
+                  <div className="flex justify-between gap-3">
+                    <Text type="secondary">Mã giao dịch</Text>
+                    <Text className="!break-all !text-right">{order.thanhToan.maGiaoDich}</Text>
+                  </div>
+                )}
                 <div className="flex justify-between gap-3">
                   <Text type="secondary">Tổng tiền</Text>
-                  <Text strong className="!text-primary">{formatMoney(order.tongTien)}</Text>
+                  <Text strong className="!text-primary">
+                    {formatMoney(order.tongTien)}
+                  </Text>
                 </div>
                 <div className="flex justify-between gap-3">
                   <Text type="secondary">Ngày đặt</Text>
                   <Text>{formatDateTime(order.ngayTao)}</Text>
                 </div>
+                {order.ngayThanhToan && (
+                  <div className="flex justify-between gap-3">
+                    <Text type="secondary">Ngày thanh toán</Text>
+                    <Text>{formatDateTime(order.ngayThanhToan)}</Text>
+                  </div>
+                )}
+                {order.thanhToan?.thoiGian && (
+                  <div className="flex justify-between gap-3">
+                    <Text type="secondary">Thời gian giao dịch</Text>
+                    <Text>{formatDateTime(order.thanhToan.thoiGian)}</Text>
+                  </div>
+                )}
                 <div className="flex justify-between gap-3">
                   <Text type="secondary">Người nhận</Text>
                   <Text>{order.tenNguoiNhan}</Text>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <Text type="secondary">Số điện thoại</Text>
+                  <Text>{order.sdtNguoiNhan}</Text>
                 </div>
                 <div className="flex justify-between gap-3">
                   <Text type="secondary">Địa chỉ</Text>
@@ -277,8 +330,8 @@ export function KetQuaThanhToanPage() {
               </div>
             </Card>
           </Col>
-          <Col xs={24} md={14}>
-            <Card className="!border-line" title="Sản phẩm">
+          <Col xs={24} lg={14}>
+            <Card className="!border-line" title="Sản phẩm trong đơn">
               <List
                 size="small"
                 dataSource={order.chiTiet}
@@ -288,7 +341,7 @@ export function KetQuaThanhToanPage() {
                       <div className="min-w-0">
                         <div className="truncate font-medium">{line.tenSp}</div>
                         <Text type="secondary" className="!text-xs">
-                          {line.maSp} · SL {line.soLuong}
+                          {line.maSp} · SL {line.soLuong} × {formatMoney(line.donGia)}
                         </Text>
                       </div>
                       <Text strong>{formatMoney(line.thanhTien)}</Text>
@@ -296,16 +349,45 @@ export function KetQuaThanhToanPage() {
                   </List.Item>
                 )}
               />
-              <Paragraph type="secondary" className="!mb-0 !mt-3">
-                Giỏ hàng chỉ được làm trống sau khi máy chủ xác nhận thanh toán thành công.
+              <div className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
+                <div className="flex justify-between gap-3">
+                  <Text type="secondary">Tiền hàng</Text>
+                  <Text>{formatMoney(order.tienHang)}</Text>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <Text type="secondary">Giảm voucher</Text>
+                  <Text>-{formatMoney(order.tienGiamVoucher)}</Text>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <Text type="secondary">Giảm điểm</Text>
+                  <Text>-{formatMoney(order.tienGiamDiem)}</Text>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <Text type="secondary">Phí vận chuyển</Text>
+                  <Text>{formatMoney(order.phiVanChuyen)}</Text>
+                </div>
+                <div className="flex justify-between gap-3 border-t border-line pt-2">
+                  <Text strong>Tổng thanh toán</Text>
+                  <Text strong className="!text-primary">
+                    {formatMoney(order.tongTien)}
+                  </Text>
+                </div>
+              </div>
+              <Paragraph type="secondary" className="!mb-0 !mt-3 !text-xs">
+                Giỏ hàng chỉ được làm trống sau khi máy chủ xác nhận thanh toán thành công. IPN của VNPAY là
+                nguồn xác nhận kết quả thanh toán.
               </Paragraph>
             </Card>
           </Col>
         </Row>
       )}
 
-      <div className="text-center">
-        <Link to="/gio-hang" className="text-sm text-primary hover:text-primary-hover">
+      <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
+        <Link to="/don-hang" className="text-primary transition hover:text-primary-hover">
+          Xem đơn hàng của tôi
+        </Link>
+        <span className="text-line">|</span>
+        <Link to="/gio-hang" className="text-primary transition hover:text-primary-hover">
           Về giỏ hàng
         </Link>
       </div>

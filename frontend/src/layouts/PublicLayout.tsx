@@ -33,6 +33,8 @@ export function PublicLayout() {
   const canUseCart = !role || role === 'KHACH_HANG'
   const sanPhamActive = location.pathname === '/san-pham' || location.pathname.startsWith('/san-pham/')
   const homeActive = location.pathname === '/'
+  const cartActive = location.pathname === '/gio-hang'
+  const ordersActive = location.pathname === '/don-hang' || location.pathname.startsWith('/don-hang/')
 
   useEffect(() => {
     let active = true
@@ -83,7 +85,7 @@ export function PublicLayout() {
   }
 
   const linkClass = (active: boolean) =>
-    `rounded-md px-3 py-2 text-sm font-medium transition ${
+    `whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition ${
       active ? 'bg-white text-primary shadow-sm' : 'text-white/85 hover:bg-white/15 hover:text-white'
     }`
 
@@ -105,6 +107,7 @@ export function PublicLayout() {
     ...(isCustomer
       ? [
           { key: 'cart', label: 'Giỏ hàng' },
+          { key: 'orders', label: 'Đơn hàng của tôi' },
           { key: 'dat-truoc', label: 'Đơn đặt trước' },
         ]
       : []),
@@ -122,6 +125,7 @@ export function PublicLayout() {
     }
     if (key === 'home') navigate('/')
     if (key === 'cart') navigate('/gio-hang')
+    if (key === 'orders') navigate('/don-hang')
     if (key === 'dat-truoc') navigate('/dat-truoc')
     if (key === 'workspace' && role) navigate(ROLE_HOME[role])
   }
@@ -328,19 +332,13 @@ export function PublicLayout() {
                 </NavLink>
               )}
 
-              <div className="ml-2 hidden items-center gap-0.5 border-l border-white/20 pl-2 xl:flex">
-                {categories.map((category) => (
-                  <Link
-                    key={`nav-${category.id}`}
-                    to={`/san-pham?danhMucId=${category.id}`}
-                    className="rounded-md px-2.5 py-2 text-sm text-white/80 transition hover:bg-white/15 hover:text-white"
-                  >
-                    {category.tenDanhMuc}
-                  </Link>
-                ))}
-              </div>
+              {isCustomer && (
+                <NavLink to="/don-hang" className={navClass}>
+                  Đơn hàng của tôi
+                </NavLink>
+              )}
 
-              <span className="ml-auto hidden text-xs text-white/70 xl:inline">
+              <span className="ml-auto hidden whitespace-nowrap text-xs text-white/70 xl:inline">
                 Sách hay – Kiến thức thực – Khơi nguồn cảm hứng
               </span>
             </nav>
@@ -420,9 +418,14 @@ export function PublicLayout() {
                   </Link>
                 )}
                 {isCustomer && (
-                  <Link to="/gio-hang" className="block text-sm transition hover:text-white">
-                    Giỏ hàng
-                  </Link>
+                  <>
+                    <Link to="/gio-hang" className="block text-sm transition hover:text-white">
+                      Giỏ hàng
+                    </Link>
+                    <Link to="/don-hang" className="block text-sm transition hover:text-white">
+                      Đơn hàng của tôi
+                    </Link>
+                  </>
                 )}
                 {!status || status === 'guest' ? (
                   <Link to="/dang-nhap" className="block text-sm transition hover:text-white">
@@ -489,6 +492,28 @@ export function PublicLayout() {
               >
                 <Icon name="package" size={16} /> Đơn đặt trước
               </Link>
+            )}
+            {isCustomer && (
+              <>
+                <Link
+                  to="/gio-hang"
+                  onClick={closeMobile}
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium ${
+                    cartActive ? 'bg-surface text-primary' : 'text-ink hover:bg-surface'
+                  }`}
+                >
+                  <Icon name="cart" size={16} /> Giỏ hàng
+                </Link>
+                <Link
+                  to="/don-hang"
+                  onClick={closeMobile}
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium ${
+                    ordersActive ? 'bg-surface text-primary' : 'text-ink hover:bg-surface'
+                  }`}
+                >
+                  <Icon name="receipt" size={16} /> Đơn hàng của tôi
+                </Link>
+              </>
             )}
           </nav>
 

@@ -32,6 +32,19 @@ export function orderStatusLabel(code: string): string {
 /** Các trạng thái thực tế của DonHang, dùng chung cho bộ lọc và badge. */
 export const ORDER_STATUS_OPTIONS = Object.entries(ORDER_STATUS).map(([value, label]) => ({ value, label }))
 
+/** Màu Tag Ant Design cho trạng thái đơn hàng (dùng ở storefront và trang nội bộ). */
+export const ORDER_STATUS_COLOR: Record<string, string> = {
+  CHO_THANH_TOAN: 'processing',
+  DA_THANH_TOAN: 'success',
+  CHO_HOAN_TIEN: 'warning',
+  DA_HOAN_TIEN: 'default',
+  DA_HUY: 'error',
+}
+
+export function orderStatusColor(code: string): string {
+  return ORDER_STATUS_COLOR[code] ?? 'default'
+}
+
 export function paymentMethodLabel(code: string | null | undefined): string {
   return code ? (PAYMENT_METHOD[code] ?? code) : '—'
 }

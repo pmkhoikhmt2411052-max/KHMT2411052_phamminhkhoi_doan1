@@ -4,6 +4,8 @@ import { AppLayout } from '../layouts/AppLayout'
 import { AdminPage } from '../pages/AdminPage'
 import { DatLaiMatKhauPage } from '../pages/DatLaiMatKhauPage'
 import { DatTruocPage } from '../pages/DatTruocPage'
+import { DonHangChiTietPage } from '../pages/DonHangChiTietPage'
+import { DonHangCuaToiPage } from '../pages/DonHangCuaToiPage'
 import { ForbiddenPage } from '../pages/ForbiddenPage'
 import { GioHangPage } from '../pages/GioHangPage'
 import { HomePage } from '../pages/HomePage'
@@ -53,23 +55,20 @@ export function AppRoutes() {
         <Route path="/san-pham/:id" element={<SanPhamChiTietPage />} />
       </Route>
 
-      {/* Giỏ hàng vẫn yêu cầu đăng nhập; giữ AppLayout cho khu vực nội bộ. */}
+      {/* Giỏ hàng, thanh toán, đặt trước và đơn hàng của khách dùng chung storefront. */}
       <Route
         element={
-          <RequireAuth
-            allow={[ROLES.KHACH_HANG, ROLES.THU_NGAN, ROLES.NHAN_VIEN_KHO, ROLES.ADMIN]}
-          >
-            <AppLayout />
+          <RequireAuth allow={[ROLES.KHACH_HANG]}>
+            <PublicLayout />
           </RequireAuth>
         }
       >
         <Route path="/gio-hang" element={<GioHangPage />} />
-      </Route>
-      {/* UC13/UC14 — chỉ khách hàng; RequireAuth giữ lại đường dẫn để quay lại sau đăng nhập. */}
-      <Route element={<RequireAuth allow={[ROLES.KHACH_HANG]}><AppLayout /></RequireAuth>}>
         <Route path="/dat-truoc" element={<DatTruocPage />} />
         <Route path="/thanh-toan" element={<ThanhToanPage />} />
         <Route path="/thanh-toan/ket-qua" element={<KetQuaThanhToanPage />} />
+        <Route path="/don-hang" element={<DonHangCuaToiPage />} />
+        <Route path="/don-hang/:id" element={<DonHangChiTietPage />} />
       </Route>
       <Route element={<RequireAuth allow={POS_ROLES}><AppLayout /></RequireAuth>}>
         <Route path="/pos" element={<PosPage />} />
