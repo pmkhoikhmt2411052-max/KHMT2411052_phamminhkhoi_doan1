@@ -13,12 +13,13 @@ interface DatTruocButtonProps {
   /** Public DTO chỉ trả conHang (soLuongTon > 0); conHang = false tương đương tồn = 0. */
   conHang: boolean
   size?: 'small' | 'middle' | 'large'
+  className?: string
 }
 
 interface FormValues extends TaoDatTruocInput {}
 
 /** UC13 — nút đặt trước chỉ xuất hiện khi SP hết tồn; guest được đưa tới đăng nhập. */
-export function DatTruocButton({ sanPhamId, conHang, size = 'middle' }: DatTruocButtonProps) {
+export function DatTruocButton({ sanPhamId, conHang, size = 'middle', className }: DatTruocButtonProps) {
   const { message, modal } = App.useApp()
   const navigate = useNavigate()
   const location = useLocation()
@@ -27,9 +28,9 @@ export function DatTruocButton({ sanPhamId, conHang, size = 'middle' }: DatTruoc
   const [open, setOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
-  // Chờ xác thực xong mới quyết định: tránh staff thấy nút trong lúc AuthContext đang load.
+  // Chỉ xác thực xong mới quyết định: tránh staff thấy nút trong lúc AuthContext đang load.
   if (status === 'loading') return null
-  // SP còn tồn hoặc ngừng bán (public API đã lọc) thì không hiển thị nút.
+  // SP còn tồn hoặc ngừng bán (public API đã lọc) thì không hiện nút.
   if (conHang) return null
   // Vai trò khác khách (kể cả kho/admin) không được tạo đơn đặt trước.
   if (role && role !== 'KHACH_HANG') return null
@@ -102,6 +103,7 @@ export function DatTruocButton({ sanPhamId, conHang, size = 'middle' }: DatTruoc
         size={size}
         icon={<Icon name="package" size={16} />}
         onClick={openForm}
+        className={className}
       >
         Đặt trước
       </Button>
@@ -168,7 +170,9 @@ export function DatTruocButton({ sanPhamId, conHang, size = 'middle' }: DatTruoc
             <Input.TextArea rows={3} maxLength={1000} placeholder="Ghi chú cho cửa hàng" />
           </Form.Item>
           <div className="flex justify-end gap-2">
-            <Button onClick={() => setOpen(false)} disabled={submitting}>Hủy</Button>
+            <Button onClick={() => setOpen(false)} disabled={submitting}>
+              Hủy
+            </Button>
             <Button type="primary" htmlType="submit" loading={submitting} disabled={submitting}>
               Xác nhận đặt trước
             </Button>

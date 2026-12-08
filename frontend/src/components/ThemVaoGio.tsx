@@ -13,6 +13,7 @@ interface ThemVaoGioProps {
   size?: 'small' | 'middle' | 'large'
   /** Hợp đồng POST /api/gio-hang/chi-tiet hỗ trợ soLuong 1..9999; mặc định giữ hành vi cũ. */
   quantity?: number
+  className?: string
 }
 
 /** UC12 — nút thêm vào giỏ; guest đi đăng nhập, vai trò khác ẩn nút. */
@@ -21,6 +22,7 @@ export function ThemVaoGio({
   disabled = false,
   size = 'middle',
   quantity = 1,
+  className,
 }: ThemVaoGioProps) {
   const { message } = App.useApp()
   const navigate = useNavigate()
@@ -62,6 +64,7 @@ export function ThemVaoGio({
       disabled={disabled}
       icon={<Icon name="cart" size={16} />}
       onClick={() => void handleClick()}
+      className={className}
     >
       Thêm vào giỏ
     </Button>
