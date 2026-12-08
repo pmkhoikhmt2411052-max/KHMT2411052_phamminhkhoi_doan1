@@ -1,9 +1,24 @@
-import { Button, Spin } from 'antd'
+﻿import { useMemo, useState } from 'react'
 import {
   LOAI_SAN_PHAM,
   type DanhMucNode,
   type LoaiSanPham,
 } from '../services/catalog.service'
+
+export interface PriceRange {
+  key: string
+  label: string
+  min?: number
+  max?: number
+}
+
+export const PRICE_RANGES: PriceRange[] = [
+  { key: '0-150000', label: '0đ - 150.000đ', min: 0, max: 150000 },
+  { key: '150000-300000', label: '150.000đ - 300.000đ', min: 150000, max: 300000 },
+  { key: '300000-500000', label: '300.000đ - 500.000đ', min: 300000, max: 500000 },
+  { key: '500000-700000', label: '500.000đ - 700.000đ', min: 500000, max: 700000 },
+  { key: '700000-up', label: '700.000đ - Trở lên', min: 700000, max: undefined },
+]
 
 interface ProductFilterPanelProps {
   categories: DanhMucNode[]
@@ -12,65 +27,130 @@ interface ProductFilterPanelProps {
   onRetryCategories: () => void
   danhMucId?: number
   loaiSp?: LoaiSanPham
+  minPrice?: number
+  maxPrice?: number
   onCategoryChange: (id?: number) => void
   onLoaiChange: (loai?: LoaiSanPham) => void
-}
-
-interface FlatCategory {
-  node: DanhMucNode
-  depth: number
-}
-
-function flattenCategories(nodes: DanhMucNode[], depth = 0): FlatCategory[] {
-  return nodes.flatMap((node) => [
-    { node, depth },
-    ...flattenCategories(node.con, depth + 1),
-  ])
-}
-
-interface FilterRowProps {
-  active: boolean
-  label: string
-  depth?: number
-  onClick: () => void
-}
-
-/** Một dòng bộ lọc dạng radio nhẹ: không viền, chỉ nền và chấm chọn khi active. */
-function FilterRow({ active, label, depth = 0, onClick }: FilterRowProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`flex w-full items-center gap-2 rounded-md py-2 pr-2 text-left text-sm transition ${
-        active
-          ? 'bg-surface font-semibold text-primary'
-          : 'text-ink hover:bg-surface/70 hover:text-primary'
-      }`}
-      style={{ paddingLeft: `${10 + depth * 16}px` }}
-    >
-      <span
-        className={`grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full border ${
-          active ? 'border-primary' : 'border-line'
-        }`}
-        aria-hidden="true"
-      >
-        {active && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
-      </span>
-      <span className="truncate">{label}</span>
-    </button>
-  )
+  onPriceChange: (range: { minPrice?: number; maxPrice?: number }) => void
+  onClearAll?: () => void
+  hasFilters?: boolean
 }
 
 function SectionTitle({ children }: { children: string }) {
   return (
-    <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{children}</h3>
+    <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wide text-slate-800">{children}</h3>
   )
 }
 
+function CheckRow({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean
+  label: string
+  onChange: () => void
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2.5 py-1.5 text-sm text-slate-700">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#183bff] accent-[#183bff] focus:ring-[#183bff]"
+      />
+      <span className="leading-5">{label}</span>
+    </label>
+  )
+}
+
+interface CategoryItemProps {
+  node: DanhMucNode
+  depth: number
+  activeId?: number
+  expandedIds: Set<number>
+  onToggle: (id: number) => void
+  onSelect: (id: number) => void
+}
+
+function CategoryItem({
+  node,
+  depth,
+  activeId,
+  expandedIds,
+  onToggle,
+  onSelect,
+}: CategoryItemProps) {
+  const hasChildren = node.con.length > 0
+  const expanded = expandedIds.has(node.id)
+  const active = activeId === node.id
+
+  return (
+    <div>
+      <div className="flex items-start gap-1" style={{ paddingLeft: `${depth * 12}px` }}>
+        {hasChildren ? (
+          <button
+            type="button"
+            onClick={() => onToggle(node.id)}
+            aria-label={expanded ? `Thu gọn ${node.tenDanhMuc}` : `Mở rộng ${node.tenDanhMuc}`}
+            aria-expanded={expanded}
+            className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          >
+            <svg viewBox="0 0 16 16" className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.6">
+              <path d="m6 4 4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        ) : (
+          <span className="mt-0.5 inline-block h-5 w-5 shrink-0" aria-hidden="true" />
+        )}
+        <button
+          type="button"
+          onClick={() => onSelect(node.id)}
+          aria-pressed={active}
+          className={`min-w-0 py-0.5 text-left text-sm leading-6 transition-colors ${
+            active
+              ? 'font-semibold text-[#183bff]'
+              : 'text-slate-700 hover:text-[#183bff]'
+          }`}
+        >
+          <span className="break-words">{node.tenDanhMuc}</span>
+        </button>
+      </div>
+
+      {hasChildren && expanded && (
+        <div className="mt-0.5 space-y-0.5">
+          {node.con.map((child) => (
+            <CategoryItem
+              key={child.id}
+              node={child}
+              depth={depth + 1}
+              activeId={activeId}
+              expandedIds={expandedIds}
+              onToggle={onToggle}
+              onSelect={onSelect}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function collectAncestorIds(nodes: DanhMucNode[], targetId: number, trail: number[] = []): number[] {
+  for (const node of nodes) {
+    if (node.id === targetId) return trail
+    const found = collectAncestorIds(node.con, targetId, [...trail, node.id])
+    if (found.length > 0 || node.con.some((c) => c.id === targetId)) {
+      if (node.con.some((c) => c.id === targetId)) return [...trail, node.id]
+      return found
+    }
+  }
+  return []
+}
+
 /**
- * Bộ lọc dùng chung cho sidebar desktop và Drawer mobile.
- * Chỉ hiển thị các bộ lọc API công khai thật sự hỗ trợ: danh mục và loại sản phẩm.
+ * Bộ lọc storefront kiểu Fahasa.
+ * Giữ logic lọc thật (danh mục/loại/giá qua URL state). Không bịa bộ lọc không có dữ liệu.
  */
 export function ProductFilterPanel({
   categories,
@@ -79,68 +159,164 @@ export function ProductFilterPanel({
   onRetryCategories,
   danhMucId,
   loaiSp,
+  minPrice,
+  maxPrice,
   onCategoryChange,
   onLoaiChange,
+  onPriceChange,
+  onClearAll,
+  hasFilters,
 }: ProductFilterPanelProps) {
-  const flatCategories = flattenCategories(categories)
+  const [manualExpanded, setManualExpanded] = useState<Set<number>>(new Set())
+  const [collapsed, setCollapsed] = useState<Set<number>>(new Set())
+  const [showAllCategories, setShowAllCategories] = useState(false)
+
+  const expandedIds = useMemo(() => {
+    const next = new Set<number>(manualExpanded)
+    // auto expand ancestors of active category
+    if (danhMucId !== undefined) {
+      const ancestors = collectAncestorIds(categories, danhMucId)
+      ancestors.forEach((id) => next.add(id))
+      // also expand the active node itself if it has children
+      const find = (nodes: DanhMucNode[]): DanhMucNode | null => {
+        for (const n of nodes) {
+          if (n.id === danhMucId) return n
+          const f = find(n.con)
+          if (f) return f
+        }
+        return null
+      }
+      const active = find(categories)
+      if (active && active.con.length > 0) next.add(active.id)
+    } else {
+      // expand top-level roots by default for usability
+      categories.forEach((c) => next.add(c.id))
+    }
+    collapsed.forEach((id) => next.delete(id))
+    return next
+  }, [manualExpanded, collapsed, categories, danhMucId])
+
+  const visibleCategories = showAllCategories ? categories : categories.slice(0, 8)
+  const hasMoreCategories = categories.length > 8
+
+  const onToggle = (id: number) => {
+    setManualExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (expandedIds.has(id)) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
+
+  const activePriceKey = useMemo(() => {
+    const found = PRICE_RANGES.find((r) => r.min === minPrice && r.max === maxPrice)
+    return found?.key
+  }, [minPrice, maxPrice])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <section>
-        <SectionTitle>Danh mục</SectionTitle>
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-slate-800">NHÓM SẢN PHẨM</h3>
+          {hasFilters && onClearAll && (
+            <button
+              type="button"
+              onClick={onClearAll}
+              className="text-xs font-medium text-[#183bff] hover:underline"
+            >
+              Xóa bộ lọc
+            </button>
+          )}
+        </div>
 
         {categoriesLoading ? (
-          <div className="flex items-center gap-2 px-1 py-2 text-sm text-muted">
-            <Spin size="small" /> Đang tải danh mục…
-          </div>
+          <p className="py-2 text-sm text-slate-500">Đang tải danh mục...</p>
         ) : categoriesError ? (
-          <div className="space-y-1 px-1 py-1">
+          <div className="space-y-2 py-1">
             <p className="text-sm text-red-500">{categoriesError}</p>
-            <Button type="link" size="small" className="!px-0" onClick={onRetryCategories}>
+            <button type="button" onClick={onRetryCategories} className="text-sm font-medium text-[#183bff] hover:underline">
               Thử lại
-            </Button>
+            </button>
           </div>
         ) : (
-          <div className="space-y-0.5">
-            <FilterRow
-              active={danhMucId === undefined}
-              label="Tất cả danh mục"
+          <div className="space-y-1">
+            <button
+              type="button"
               onClick={() => onCategoryChange(undefined)}
-            />
-            {flatCategories.map(({ node, depth }) => (
-              <FilterRow
+              aria-pressed={danhMucId === undefined}
+              className={`block w-full py-0.5 text-left text-sm leading-6 transition-colors ${
+                danhMucId === undefined ? 'font-semibold text-[#183bff]' : 'text-slate-700 hover:text-[#183bff]'
+              }`}
+            >
+              Tất cả sản phẩm
+            </button>
+
+            {visibleCategories.map((node) => (
+              <CategoryItem
                 key={node.id}
-                active={danhMucId === node.id}
-                label={node.tenDanhMuc}
-                depth={depth}
-                onClick={() => onCategoryChange(node.id)}
+                node={node}
+                depth={0}
+                activeId={danhMucId}
+                expandedIds={expandedIds}
+                onToggle={onToggle}
+                onSelect={(id) => onCategoryChange(id)}
               />
             ))}
-            {flatCategories.length === 0 && (
-              <p className="px-1 py-2 text-sm text-muted">Chưa có danh mục.</p>
+
+            {categories.length === 0 && (
+              <p className="py-2 text-sm text-slate-500">Chưa có danh mục.</p>
+            )}
+
+            {hasMoreCategories && (
+              <button
+                type="button"
+                onClick={() => setShowAllCategories((v) => !v)}
+                className="mt-1 text-sm font-medium text-[#183bff] hover:underline"
+              >
+                {showAllCategories ? 'Thu gọn' : 'Xem thêm'}
+              </button>
             )}
           </div>
         )}
-
-        <p className="mt-2 px-1 text-xs text-muted">
-          Chọn danh mục cha sẽ gồm cả danh mục con.
-        </p>
       </section>
 
-      <section>
-        <SectionTitle>Loại sản phẩm</SectionTitle>
+      <section className="border-t border-slate-100 pt-4">
+        <SectionTitle>GIÁ</SectionTitle>
         <div className="space-y-0.5">
-          <FilterRow
-            active={loaiSp === undefined}
-            label="Tất cả loại"
-            onClick={() => onLoaiChange(undefined)}
+          {PRICE_RANGES.map((range) => (
+            <CheckRow
+              key={range.key}
+              checked={activePriceKey === range.key}
+              label={range.label}
+              onChange={() => {
+                if (activePriceKey === range.key) onPriceChange({ minPrice: undefined, maxPrice: undefined })
+                else onPriceChange({ minPrice: range.min, maxPrice: range.max })
+              }}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="border-t border-slate-100 pt-4">
+        <SectionTitle>LOẠI SẢN PHẨM</SectionTitle>
+        <div className="space-y-0.5">
+          <CheckRow
+            checked={loaiSp === undefined}
+            label="Tất cả"
+            onChange={() => onLoaiChange(undefined)}
           />
           {LOAI_SAN_PHAM.map((item) => (
-            <FilterRow
+            <CheckRow
               key={item.value}
-              active={loaiSp === item.value}
+              checked={loaiSp === item.value}
               label={item.label}
-              onClick={() => onLoaiChange(item.value)}
+              onChange={() => onLoaiChange(loaiSp === item.value ? undefined : item.value)}
             />
           ))}
         </div>

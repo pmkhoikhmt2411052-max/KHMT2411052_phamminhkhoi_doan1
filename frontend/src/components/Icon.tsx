@@ -21,6 +21,10 @@ export type IconName =
   | 'pen'
   | 'layers'
   | 'gift'
+  | 'grid'
+  | 'truck'
+  | 'sparkles'
+  | 'pencil'
 
 const PATHS: Record<IconName, ReactNode> = {
   home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
@@ -106,6 +110,34 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <path d="M4 10h16v10H4V10ZM3 7h18v3H3V7ZM12 7v13" />
       <path d="M12 7S9.5 3.5 7.5 4.5 9 7 12 7ZM12 7s2.5-3.5 4.5-2.5S15 7 12 7Z" />
+    </>
+  ),
+  grid: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1.2" />
+      <rect x="14" y="3" width="7" height="7" rx="1.2" />
+      <rect x="3" y="14" width="7" height="7" rx="1.2" />
+      <rect x="14" y="14" width="7" height="7" rx="1.2" />
+    </>
+  ),
+  truck: (
+    <>
+      <path d="M3 7h11v8H3zM14 10h4l3 3v2h-7v-5Z" />
+      <circle cx="7.5" cy="18" r="1.7" />
+      <circle cx="17.5" cy="18" r="1.7" />
+    </>
+  ),
+  sparkles: (
+    <>
+      <path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z" />
+      <path d="m19 15 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z" />
+      <path d="m5 16 .6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6L5 16Z" />
+    </>
+  ),
+  pencil: (
+    <>
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+      <path d="m14.5 5.5 3 3" />
     </>
   ),
 }

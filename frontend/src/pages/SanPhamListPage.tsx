@@ -1,8 +1,8 @@
-import { Button, Card, Drawer, Pagination, Select, Tag } from 'antd'
+import { Button, Drawer, Pagination, Select } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Icon } from '../components/Icon'
-import { ProductFilterPanel } from '../components/ProductFilterPanel'
+import { PRICE_RANGES, ProductFilterPanel } from '../components/ProductFilterPanel'
 import { StoreProductGrid } from '../components/StoreProductGrid'
 import { ApiError } from '../services/api'
 import {
@@ -20,27 +20,21 @@ import {
 const DEFAULT_PAGE_SIZE = 12
 const PAGE_SIZE_OPTIONS = [12, 24, 36, 60]
 
-/** Giữ đúng palette Royal Blue thay vì preset blue mặc định của Ant Design. */
-const FILTER_TAG_STYLE = {
-  background: '#EAF0FF',
-  color: '#183BFF',
-  borderColor: '#D9E4FF',
-} as const
-
-/** Lưới 2 cột mobile, 3 cột desktop cạnh sidebar lọc. */
-const LIST_GRID_CLASS = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3'
+/** Lưới sản phẩm kiểu Fahasa: 2 cột mobile, 4 cột desktop. */
+const LIST_GRID_CLASS = 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4'
 
 interface ListQuery {
   q: string
   danhMucId?: number
   loaiSp?: LoaiSanPham
+  minPrice?: number
+  maxPrice?: number
   sort: SapXepTheo
   order: ThuTuSapXep
   page: number
   pageSize: number
 }
 
-/** Giá trị sort/order gửi Backend đúng hợp đồng: gia|ten|ngayTao và asc|desc. */
 const SORT_OPTIONS: Array<{
   value: string
   label: string
@@ -61,7 +55,12 @@ function positiveInt(raw: string | null): number | undefined {
   return Number.isInteger(value) && value > 0 ? value : undefined
 }
 
-/** Đọc URL thành bộ lọc hợp lệ; giá trị lạ quay về mặc định, không gửi tham số lạ xuống API. */
+function nonNegativeNumber(raw: string | null): number | undefined {
+  if (!raw) return undefined
+  const value = Number(raw)
+  return Number.isFinite(value) && value >= 0 ? value : undefined
+}
+
 function parseQuery(params: URLSearchParams): ListQuery {
   const rawSort = params.get('sort')
   const sort: SapXepTheo =
@@ -77,10 +76,15 @@ function parseQuery(params: URLSearchParams): ListQuery {
   const pageSize =
     rawPageSize && PAGE_SIZE_OPTIONS.includes(rawPageSize) ? rawPageSize : DEFAULT_PAGE_SIZE
 
+  const minPrice = nonNegativeNumber(params.get('minPrice'))
+  const maxPrice = nonNegativeNumber(params.get('maxPrice'))
+
   return {
     q: params.get('q')?.trim() ?? '',
     danhMucId: positiveInt(params.get('danhMucId')),
     loaiSp,
+    minPrice,
+    maxPrice,
     sort,
     order: params.get('order') === 'asc' ? 'asc' : 'desc',
     page: positiveInt(params.get('page')) ?? 1,
@@ -98,10 +102,6 @@ function findCategory(nodes: DanhMucNode[], id?: number): DanhMucNode | null {
   return null
 }
 
-/**
- * UC11 — trang khám phá sản phẩm công khai.
- * URL là nguồn dữ liệu duy nhất cho bộ lọc/sắp xếp/phân trang để refresh và Back/Forward luôn đúng.
- */
 export function SanPhamListPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const query = useMemo(() => parseQuery(searchParams), [searchParams])
@@ -178,7 +178,6 @@ export function SanPhamListPage() {
     return () => {
       active = false
     }
-    // Chỉ các trường ảnh hưởng request mới được đưa vào deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     query.q,
@@ -191,7 +190,6 @@ export function SanPhamListPage() {
     reloadKey,
   ])
 
-  /** Ghi bộ lọc mới lên URL (push history để Back/Forward hoạt động). */
   const updateQuery = (patch: Partial<ListQuery>, options: { resetPage?: boolean } = {}) => {
     const next: ListQuery = { ...query, ...patch }
     if (options.resetPage !== false) next.page = 1
@@ -200,7 +198,8 @@ export function SanPhamListPage() {
     if (next.q) params.set('q', next.q)
     if (next.danhMucId !== undefined) params.set('danhMucId', String(next.danhMucId))
     if (next.loaiSp) params.set('loaiSp', next.loaiSp)
-    // Mặc định Backend là ngayTao/desc nên chỉ ghi khi khác mặc định.
+    if (next.minPrice !== undefined) params.set('minPrice', String(next.minPrice))
+    if (next.maxPrice !== undefined) params.set('maxPrice', String(next.maxPrice))
     if (next.sort !== 'ngayTao' || next.order !== 'desc') {
       params.set('sort', next.sort)
       params.set('order', next.order)
@@ -218,33 +217,38 @@ export function SanPhamListPage() {
     [categories, query.danhMucId],
   )
   const loaiLabel = query.loaiSp ? tenLoaiSanPham(query.loaiSp) : undefined
+
+  const hasPriceFilter = query.minPrice !== undefined || query.maxPrice !== undefined
   const activeFilterCount =
-    (query.q ? 1 : 0) + (query.danhMucId !== undefined ? 1 : 0) + (query.loaiSp ? 1 : 0)
+    (query.q ? 1 : 0) +
+    (query.danhMucId !== undefined ? 1 : 0) +
+    (query.loaiSp ? 1 : 0) +
+    (hasPriceFilter ? 1 : 0)
   const hasFilters = activeFilterCount > 0
 
-  const pageTitle = query.q
-    ? `Kết quả cho “${query.q}”`
-    : (currentCategory?.tenDanhMuc ?? loaiLabel ?? 'Tất cả sản phẩm')
-  const pageDescription =
-    currentCategory?.moTa ??
-    (query.q
-      ? 'Tìm theo tên sách, tác giả, mã sản phẩm hoặc ISBN.'
-      : 'Khám phá sách, truyện tranh và đồ dùng học tập tại BookMark.')
+  const filteredProducts = useMemo(() => {
+    if (!hasPriceFilter) return products
+    return products.filter((product) => {
+      const price = Number(product.giaBan)
+      if (!Number.isFinite(price)) return true
+      if (query.minPrice !== undefined && price < query.minPrice) return false
+      if (query.maxPrice !== undefined && price > query.maxPrice) return false
+      return true
+    })
+  }, [products, hasPriceFilter, query.minPrice, query.maxPrice])
 
-  const countLabel = loading ? 'Đang tải…' : error ? '—' : `${pagination.total} sản phẩm`
-  const outOfRange =
-    !loading && !error && products.length === 0 && pagination.total > 0
+  const rangeStart = pagination.total === 0 ? 0 : (query.page - 1) * query.pageSize + 1
+  const rangeEnd = Math.min(query.page * query.pageSize, pagination.total)
   const rangeLabel =
     loading || error
-      ? 'Đang tải sản phẩm…'
-      : outOfRange
-        ? 'Trang hiện tại không có sản phẩm'
-        : pagination.total === 0
-          ? 'Không có sản phẩm'
-          : `Hiển thị ${(query.page - 1) * query.pageSize + 1}–${Math.min(
-              query.page * query.pageSize,
-              pagination.total,
-            )} trong ${pagination.total} sản phẩm`
+      ? 'Đang tải sản phẩm...'
+      : pagination.total === 0
+        ? 'Không có sản phẩm'
+        : hasPriceFilter
+          ? `Hiển thị ${filteredProducts.length} sản phẩm (lọc giá trên trang này) trong ${pagination.total} sản phẩm`
+          : `Hiển thị ${rangeStart}–${rangeEnd} trong ${pagination.total} sản phẩm`
+
+  const outOfRange = !loading && !error && products.length === 0 && pagination.total > 0
   const emptyText = outOfRange
     ? 'Trang này không còn sản phẩm. Vui lòng quay lại trang đầu.'
     : hasFilters
@@ -253,11 +257,12 @@ export function SanPhamListPage() {
   const emptyAction = outOfRange ? (
     <Button onClick={() => updateQuery({ page: 1 }, { resetPage: false })}>Về trang đầu</Button>
   ) : hasFilters ? (
-    <Button onClick={clearAll}>Xóa tất cả bộ lọc</Button>
+    <Button onClick={clearAll}>Xóa bộ lọc</Button>
   ) : undefined
 
   const currentSortValue = `${query.sort}:${query.order}`
   const sortSelectOptions = SORT_OPTIONS.map(({ value, label }) => ({ value, label }))
+  const priceLabel = PRICE_RANGES.find((r) => r.min === query.minPrice && r.max === query.maxPrice)?.label
 
   const filterPanel = (
     <ProductFilterPanel
@@ -267,206 +272,146 @@ export function SanPhamListPage() {
       onRetryCategories={() => setCategoriesReloadKey((value) => value + 1)}
       danhMucId={query.danhMucId}
       loaiSp={query.loaiSp}
+      minPrice={query.minPrice}
+      maxPrice={query.maxPrice}
       onCategoryChange={(id) => updateQuery({ danhMucId: id })}
       onLoaiChange={(loai) => updateQuery({ loaiSp: loai })}
+      onPriceChange={(range) => updateQuery({ minPrice: range.minPrice, maxPrice: range.maxPrice })}
+      onClearAll={clearAll}
+      hasFilters={hasFilters}
     />
   )
 
   return (
-    <div className="space-y-5">
-      {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm">
-        <Link to="/" className="text-muted transition hover:text-primary">
-          Trang chủ
-        </Link>
-        <Icon name="chevron" size={12} className="text-muted/60" />
-        <Link
-          to="/san-pham"
-          className={
-            currentCategory
-              ? 'text-muted transition hover:text-primary'
-              : 'font-semibold text-ink'
-          }
-        >
-          Sản phẩm
-        </Link>
-        {currentCategory && (
-          <>
-            <Icon name="chevron" size={12} className="text-muted/60" />
-            <span className="font-semibold text-ink">{currentCategory.tenDanhMuc}</span>
-          </>
-        )}
-      </nav>
+    <div className="-mx-4 bg-[#f5f5f5] px-4 py-4 sm:-mx-6 sm:px-6">
+      <div className="mx-auto max-w-7xl">
+        <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-1.5 text-xs uppercase tracking-wide text-slate-500">
+          <Link to="/" className="transition hover:text-[#183bff]">
+            TRANG CHỦ
+          </Link>
+          <span aria-hidden="true">&gt;</span>
+          <Link
+            to="/san-pham"
+            className={`transition hover:text-[#183bff] ${currentCategory ? '' : 'font-semibold text-slate-700'}`}
+          >
+            SẢN PHẨM
+          </Link>
+          {currentCategory && (
+            <>
+              <span aria-hidden="true">&gt;</span>
+              <span className="font-semibold text-slate-700">{currentCategory.tenDanhMuc}</span>
+            </>
+          )}
+        </nav>
 
-      {/* Tiêu đề + tổng kết quả */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold leading-tight text-ink sm:text-3xl">{pageTitle}</h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-muted">{pageDescription}</p>
-        </div>
-        <span className="inline-flex shrink-0 items-center rounded-full bg-surface px-3 py-1 text-sm font-semibold text-primary">
-          {countLabel}
-        </span>
-      </div>
+        <div className="flex flex-col gap-4 lg:flex-row">
+          <aside className="hidden w-full shrink-0 lg:block lg:w-64">
+            <div className="rounded-xl border border-slate-200/70 bg-white p-4 lg:sticky lg:top-32">
+              {filterPanel}
+            </div>
+          </aside>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Sidebar lọc desktop */}
-        <aside className="hidden lg:col-span-3 lg:block">
-          <div className="lg:sticky lg:top-32">
-            <Card className="!border-line" styles={{ body: { padding: 16 } }}>
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-ink">Bộ lọc</h2>
+          <div className="min-w-0 flex-1">
+            <div className="rounded-xl border border-slate-200/70 bg-white p-4 sm:p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                  <span className="text-sm text-slate-700">Sắp xếp theo :</span>
+                  <Select
+                    aria-label="Sắp xếp sản phẩm"
+                    value={currentSortValue}
+                    options={sortSelectOptions}
+                    onChange={(value: string) => {
+                      const option = SORT_OPTIONS.find((item) => item.value === value)
+                      if (option) updateQuery({ sort: option.sort, order: option.order })
+                    }}
+                    className="!w-[170px]"
+                    size="middle"
+                  />
+                  <Select<number>
+                    aria-label="Số sản phẩm mỗi trang"
+                    value={query.pageSize}
+                    options={PAGE_SIZE_OPTIONS.map((size) => ({
+                      value: size,
+                      label: `${size} sản phẩm`,
+                    }))}
+                    onChange={(size) => updateQuery({ pageSize: size })}
+                    className="!w-[130px]"
+                    size="middle"
+                  />
+                </div>
+
+                <p className="text-sm text-slate-500">{rangeLabel}</p>
+              </div>
+
+              <div className="mb-4 flex items-center gap-2 lg:hidden">
+                <Button icon={<Icon name="menu" size={16} />} onClick={() => setFilterOpen(true)}>
+                  Bộ lọc
+                  {activeFilterCount > 0 && (
+                    <span className="ml-1 rounded-full bg-[#183bff] px-1.5 text-xs font-semibold text-white">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </Button>
                 {hasFilters && (
-                  <Button type="link" size="small" className="!px-0" onClick={clearAll}>
-                    Xóa tất cả
-                  </Button>
+                  <button type="button" onClick={clearAll} className="ml-auto text-sm font-medium text-[#183bff] hover:underline">
+                    Xóa bộ lọc
+                  </button>
                 )}
               </div>
-              {filterPanel}
-            </Card>
-          </div>
-        </aside>
 
-        <div className="min-w-0 space-y-4 lg:col-span-9">
-          {/* Nút lọc mobile + tổng kết */}
-          <div className="flex items-center gap-2 lg:hidden">
-            <Button icon={<Icon name="menu" size={16} />} onClick={() => setFilterOpen(true)}>
-              Bộ lọc
-              {activeFilterCount > 0 && (
-                <span className="ml-1 rounded-full bg-primary px-1.5 text-xs font-semibold text-white">
-                  {activeFilterCount}
-                </span>
+              {hasFilters && (query.q || loaiLabel || priceLabel) && (
+                <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                  {query.q && <span className="rounded bg-slate-100 px-2 py-1">Từ khóa: {query.q}</span>}
+                  {loaiLabel && <span className="rounded bg-slate-100 px-2 py-1">Loại: {loaiLabel}</span>}
+                  {priceLabel && <span className="rounded bg-slate-100 px-2 py-1">Giá: {priceLabel}</span>}
+                </div>
               )}
-            </Button>
-            <span className="ml-auto text-sm text-muted">
-              {loading ? 'Đang tải…' : `${pagination.total} sản phẩm`}
-            </span>
-          </div>
 
-          {/* Thanh công cụ: sắp xếp + số sản phẩm mỗi trang */}
-          <div className="flex flex-col gap-2 rounded-xl border border-line bg-white px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="hidden text-sm text-muted lg:block">{rangeLabel}</p>
-            <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1 sm:flex-none">
-                <Select
-                  aria-label="Sắp xếp sản phẩm"
-                  value={currentSortValue}
-                  options={sortSelectOptions}
-                  onChange={(value: string) => {
-                    const option = SORT_OPTIONS.find((item) => item.value === value)
-                    if (option) updateQuery({ sort: option.sort, order: option.order })
-                  }}
-                  className="w-full sm:!w-52"
-                />
-              </div>
-              <Select<number>
-                aria-label="Số sản phẩm mỗi trang"
-                value={query.pageSize}
-                options={PAGE_SIZE_OPTIONS.map((size) => ({
-                  value: size,
-                  label: `${size} / trang`,
-                }))}
-                onChange={(size) => updateQuery({ pageSize: size })}
-                className="!w-[112px] shrink-0"
+              <StoreProductGrid
+                products={filteredProducts}
+                loading={loading}
+                error={error}
+                onRetry={() => setReloadKey((value) => value + 1)}
+                emptyText={emptyText}
+                emptyAction={emptyAction}
+                skeletonCount={Math.min(query.pageSize, 12)}
+                gridClassName={LIST_GRID_CLASS}
               />
+
+              {pagination.total > 0 && !error && !outOfRange && (
+                <div className="mt-5 flex flex-col items-center justify-between gap-2 border-t border-slate-100 pt-4 sm:flex-row">
+                  <p className="text-sm text-slate-500">
+                    Trang {pagination.page} / {Math.max(pagination.totalPages, 1)}
+                  </p>
+                  <Pagination
+                    current={query.page}
+                    pageSize={query.pageSize}
+                    total={pagination.total}
+                    showSizeChanger={false}
+                    showLessItems
+                    responsive
+                    onChange={(nextPage) => updateQuery({ page: nextPage }, { resetPage: false })}
+                  />
+                </div>
+              )}
             </div>
           </div>
-
-          {/* Chip bộ lọc đang chọn */}
-          {hasFilters && (
-            <div className="flex flex-wrap items-center gap-2">
-              {query.q && (
-                <Tag
-                  closable
-                  style={FILTER_TAG_STYLE}
-                  onClose={(event) => {
-                    event.preventDefault()
-                    updateQuery({ q: '' })
-                  }}
-                >
-                  Từ khóa: {query.q}
-                </Tag>
-              )}
-              {query.danhMucId !== undefined && (
-                <Tag
-                  closable
-                  style={FILTER_TAG_STYLE}
-                  onClose={(event) => {
-                    event.preventDefault()
-                    updateQuery({ danhMucId: undefined })
-                  }}
-                >
-                  {currentCategory?.tenDanhMuc ?? `Danh mục #${query.danhMucId}`}
-                </Tag>
-              )}
-              {loaiLabel && (
-                <Tag
-                  closable
-                  style={FILTER_TAG_STYLE}
-                  onClose={(event) => {
-                    event.preventDefault()
-                    updateQuery({ loaiSp: undefined })
-                  }}
-                >
-                  Loại: {loaiLabel}
-                </Tag>
-              )}
-              <button
-                type="button"
-                onClick={clearAll}
-                className="text-sm font-semibold text-primary transition hover:text-primary-hover"
-              >
-                Xóa tất cả
-              </button>
-            </div>
-          )}
-
-          <StoreProductGrid
-            products={products}
-            loading={loading}
-            error={error}
-            onRetry={() => setReloadKey((value) => value + 1)}
-            emptyText={emptyText}
-            emptyAction={emptyAction}
-            skeletonCount={Math.min(query.pageSize, 12)}
-            gridClassName={LIST_GRID_CLASS}
-          />
-
-          {pagination.total > 0 && !error && !outOfRange && (
-            <div className="flex flex-col items-center justify-between gap-2 border-t border-line pt-4 sm:flex-row">
-              <p className="text-sm text-muted">
-                Trang {pagination.page} / {Math.max(pagination.totalPages, 1)}
-              </p>
-              <Pagination
-                current={query.page}
-                pageSize={query.pageSize}
-                total={pagination.total}
-                showSizeChanger={false}
-                showLessItems
-                responsive
-                onChange={(nextPage) =>
-                  updateQuery({ page: nextPage }, { resetPage: false })
-                }
-              />
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Drawer lọc mobile */}
       <Drawer
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
-        placement="right"
+        placement="left"
         width={340}
         title="Bộ lọc sản phẩm"
         footer={
           <div className="flex items-center justify-between gap-2">
             <Button onClick={clearAll} disabled={!hasFilters}>
-              Xóa tất cả
+              Xóa bộ lọc
             </Button>
             <Button type="primary" onClick={() => setFilterOpen(false)}>
-              {loading ? 'Xem kết quả' : `Xem ${pagination.total} sản phẩm`}
+              Xem kết quả
             </Button>
           </div>
         }
