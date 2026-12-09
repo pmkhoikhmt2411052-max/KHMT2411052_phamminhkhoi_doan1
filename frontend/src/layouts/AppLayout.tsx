@@ -1,188 +1,242 @@
-import { Avatar, Badge, Button, Layout, Tag, Tooltip } from 'antd'
-import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Avatar, Button, Drawer, Tooltip } from 'antd'
+import { useMemo, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Icon, type IconName } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { useAuth } from '../routes/AuthContext'
-import { useCart } from '../routes/CartContext'
-import { ROLES, ROLE_HOME, ROLE_LABELS, type Role } from '../services/auth.service'
-
-const { Header, Content, Sider, Footer } = Layout
+import { ROLES, ROLE_LABELS, type Role } from '../services/auth.service'
 
 interface NavItem {
   to: string
   label: string
   icon: IconName
   roles: Role[]
-  chevron?: boolean
+  tab?: string
+  end?: boolean
 }
 
-const HEADER_ITEMS: NavItem[] = [
+interface NavGroup {
+  title: string
+  items: NavItem[]
+}
+
+const NAV_GROUPS: NavGroup[] = [
   {
-    to: '/',
-    label: 'Trang chủ',
-    icon: 'home',
-    roles: [ROLES.KHACH_HANG, ROLES.THU_NGAN, ROLES.NHAN_VIEN_KHO, ROLES.ADMIN],
+    title: 'VẬN HÀNH',
+    items: [
+      { to: '/quan-tri', label: 'Tổng quan', icon: 'chart', roles: [ROLES.ADMIN], tab: 'tong-quan', end: true },
+      { to: '/pos', label: 'Bán hàng (POS)', icon: 'cart', roles: [ROLES.THU_NGAN, ROLES.ADMIN], end: true },
+      { to: '/pos/don-hang', label: 'Đơn hàng', icon: 'receipt', roles: [ROLES.THU_NGAN, ROLES.ADMIN], end: true },
+      { to: '/kho', label: 'Kho hàng', icon: 'warehouse', roles: [ROLES.NHAN_VIEN_KHO, ROLES.ADMIN], end: true },
+    ],
   },
-  { to: '/san-pham', label: 'Sản phẩm', icon: 'book', roles: [ROLES.KHACH_HANG, ROLES.ADMIN] },
-  { to: '/dat-truoc', label: 'Đặt trước', icon: 'package', roles: [ROLES.KHACH_HANG] },
-  { to: '/pos', label: 'Bán hàng', icon: 'cart', roles: [ROLES.THU_NGAN, ROLES.ADMIN] },
-  { to: '/pos/don-hang', label: 'Đơn hàng', icon: 'receipt', roles: [ROLES.THU_NGAN, ROLES.ADMIN] },
-  { to: '/kho', label: 'Kho hàng', icon: 'warehouse', roles: [ROLES.NHAN_VIEN_KHO, ROLES.ADMIN] },
-  { to: '/quan-tri', label: 'Quản trị', icon: 'settings', roles: [ROLES.ADMIN], chevron: true },
+  {
+    title: 'DANH MỤC & HỆ THỐNG',
+    items: [
+      { to: '/quan-tri?tab=san-pham', label: 'Sản phẩm', icon: 'book', roles: [ROLES.ADMIN], tab: 'san-pham' },
+      { to: '/quan-tri?tab=combo', label: 'Combo & Bộ truyện', icon: 'package', roles: [ROLES.ADMIN], tab: 'combo' },
+      { to: '/quan-tri?tab=nhom-hang', label: 'Nhóm hàng', icon: 'grid', roles: [ROLES.ADMIN], tab: 'nhom-hang' },
+      { to: '/quan-tri?tab=tai-khoan', label: 'Tài khoản', icon: 'user', roles: [ROLES.ADMIN], tab: 'tai-khoan' },
+      { to: '/quan-tri?tab=bao-cao', label: 'Báo cáo', icon: 'chart', roles: [ROLES.ADMIN], tab: 'bao-cao' },
+    ],
+  },
 ]
 
-const SIDEBAR_ITEMS: NavItem[] = [
-  { to: '/', label: 'Trang chủ', icon: 'home', roles: [ROLES.KHACH_HANG] },
-  { to: '/quan-tri', label: 'Tổng quan', icon: 'chart', roles: [ROLES.ADMIN] },
-  { to: '/kho', label: 'Tổng quan', icon: 'chart', roles: [ROLES.NHAN_VIEN_KHO] },
-  { to: '/san-pham', label: 'Sản phẩm', icon: 'book', roles: [ROLES.KHACH_HANG, ROLES.ADMIN] },
-  { to: '/dat-truoc', label: 'Đơn đặt trước', icon: 'package', roles: [ROLES.KHACH_HANG] },
-  { to: '/pos', label: 'Bán hàng', icon: 'cart', roles: [ROLES.THU_NGAN, ROLES.ADMIN] },
-  { to: '/pos/don-hang', label: 'Đơn hàng', icon: 'receipt', roles: [ROLES.THU_NGAN, ROLES.ADMIN] },
-  { to: '/kho', label: 'Kho hàng', icon: 'warehouse', roles: [ROLES.NHAN_VIEN_KHO, ROLES.ADMIN] },
-]
+function isItemActive(item: NavItem, pathname: string, search: string): boolean {
+  if (item.tab) {
+    const params = new URLSearchParams(search)
+    const currentTab = params.get('tab') ?? 'tong-quan'
+    return pathname === '/quan-tri' && currentTab === item.tab
+  }
+  if (item.end) return pathname === item.to
+  return pathname === item.to || pathname.startsWith(`${item.to}/`)
+}
 
-/** Khung chính theo mockup: header royal blue + sidebar royal blue thu gọn được. */
+function pageTitle(pathname: string, search: string): string {
+  const params = new URLSearchParams(search)
+  const tab = params.get('tab')
+  if (pathname === '/quan-tri') {
+    const map: Record<string, string> = {
+      'san-pham': 'Sản phẩm',
+      combo: 'Combo & Bộ truyện',
+      'nhom-hang': 'Nhóm hàng',
+      'tai-khoan': 'Tài khoản',
+      'bao-cao': 'Báo cáo',
+    }
+    return map[tab ?? ''] ?? 'Tổng quan quản trị'
+  }
+  if (pathname === '/pos/don-hang') return 'Đơn hàng POS'
+  if (pathname === '/pos') return 'Bán hàng (POS)'
+  if (pathname === '/kho') return 'Kho hàng'
+  return 'Quản trị'
+}
+
+/** Khung quản trị/POS: sidebar trắng, topbar gọn, giữ nguyên route/quyền hạn. */
 export function AppLayout() {
   const { user, role, signOut } = useAuth()
-  const { soLuong: cartCount } = useCart()
   const navigate = useNavigate()
-  const [collapsed, setCollapsed] = useState(false)
-  const displayName = user?.nhanVien?.hoTen ?? user?.khachHang?.hoTen ?? user?.taiKhoan.username ?? '—'
-  const headerItems = HEADER_ITEMS.filter((item) => role && item.roles.includes(role))
-  const sidebarItems = SIDEBAR_ITEMS.filter((item) => role && item.roles.includes(role))
+  const location = useLocation()
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  const displayName =
+    user?.nhanVien?.hoTen ?? user?.khachHang?.hoTen ?? user?.taiKhoan.username ?? 'Tài khoản'
+  const roleLabel = role ? ROLE_LABELS[role] : ''
+
+  const groups = useMemo(() => {
+    return NAV_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => role && item.roles.includes(role)),
+    })).filter((group) => group.items.length > 0)
+  }, [role])
 
   const handleLogout = () => {
     signOut()
     navigate('/dang-nhap', { replace: true })
   }
 
-  const navClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
-      isActive
-        ? 'bg-white text-primary shadow-[0_6px_16px_rgba(24,59,255,0.20)]'
-        : 'text-white/80 hover:bg-white/10 hover:text-white'
-    }`
+  const currentTitle = pageTitle(location.pathname, location.search)
+
+  const nav = (
+    <div className="flex h-full flex-col">
+      <div className="flex h-14 items-center gap-3 border-b border-slate-200/80 px-4">
+        <Link to={role === ROLES.ADMIN ? '/quan-tri' : role === ROLES.NHAN_VIEN_KHO ? '/kho' : '/pos'} className="flex min-w-0 items-center gap-2.5">
+          <Logo className="h-8 shrink-0" />
+          <span className="inline-flex shrink-0 items-center rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-[#183bff]">
+            POS &amp; Quản lý
+          </span>
+        </Link>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 py-4">
+        <div className="space-y-5">
+          {groups.map((group) => (
+            <div key={group.title}>
+              <p className="px-3 pb-2 text-[11px] font-semibold tracking-[0.12em] text-slate-400">
+                {group.title}
+              </p>
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const active = isItemActive(item, location.pathname, location.search)
+                  return (
+                    <NavLink
+                      key={`${item.to}-${item.label}`}
+                      to={item.to}
+                      end={item.end}
+                      onClick={() => setMobileOpen(false)}
+                      className={`admin-nav-item flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                        active
+                          ? 'border-l-[3px] border-[#183bff] bg-blue-50/80 pl-[9px] font-semibold text-[#183bff]'
+                          : 'border-l-[3px] border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                    >
+                      <Icon name={item.icon} size={17} className={active ? '!text-[#183bff]' : '!text-slate-400'} />
+                      <span className="min-w-0 truncate">{item.label}</span>
+                    </NavLink>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </nav>
+
+      <div className="border-t border-slate-200/80 p-3">
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+        >
+          <Icon name="logout" size={17} className="!text-current" />
+          <span>Đăng xuất</span>
+        </button>
+      </div>
+    </div>
+  )
 
   return (
-    <Layout className="min-h-screen bg-white">
-      <Header className="!flex !h-16 !items-center !gap-4 !border-b !border-white/10 !bg-primary !px-5">
-        <Button
-          type="text"
-          className="!text-white lg:!hidden"
-          icon={<Icon name="menu" />}
-          onClick={() => setCollapsed((value) => !value)}
-          aria-label="Mở/đóng menu"
-        />
+    <div className="admin-shell min-h-screen bg-[#f8fafc]">
+      <div className="flex min-h-screen">
+        <aside className="hidden w-60 shrink-0 border-r border-slate-200/80 bg-white lg:flex lg:flex-col">
+          {nav}
+        </aside>
 
-        <Link
-          to={role ? ROLE_HOME[role] : '/dang-nhap'}
-          className="flex h-11 shrink-0 items-center rounded-xl bg-white/95 px-2 py-0.5 shadow-sm"
-        >
-          <Logo className="h-11" />
-        </Link>
-
-        <nav className="hidden flex-1 items-center gap-1 lg:flex">
-          {headerItems.map((item) => (
-            <NavLink key={`top-${item.to}-${item.label}`} to={item.to} end={item.to === '/' || item.to === '/pos'} className={navClass}>
-              {item.label}
-              {item.chevron && <Icon name="chevron" size={13} className="rotate-90" />}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="ml-auto flex items-center gap-2">
-          {role === ROLES.KHACH_HANG && (
-            <Tooltip title="Giỏ hàng">
-              <Link to="/gio-hang" className="topbar-cart-button" aria-label="Giỏ hàng">
-                <Badge count={cartCount} size="small" offset={[-2, 2]}>
-                  <Icon name="cart" size={18} className="!text-white" />
-                </Badge>
-              </Link>
-            </Tooltip>
-          )}
-          {role && (
-            <Tag
-              className="!hidden sm:!inline-block"
-              style={{ background: '#EAF0FF', color: '#183BFF', borderColor: '#D9E4FF' }}
-            >
-              {ROLE_LABELS[role as Role]}
-            </Tag>
-          )}
-          <Tooltip title={user?.taiKhoan.username}>
-            <div className="hidden items-center gap-2 text-white sm:flex">
-              <Avatar size="small" className="!bg-white !text-primary" icon={<Icon name="user" size={16} />} />
-              <span className="max-w-32 truncate text-sm">{displayName}</span>
-            </div>
-          </Tooltip>
-          <Button
-            size="small"
-            onClick={handleLogout}
-            icon={<Icon name="logout" size={15} />}
-            className="!border-white/60 !bg-transparent !text-white hover:!border-white hover:!bg-white/15 hover:!text-white"
-          >
-            Đăng xuất
-          </Button>
-        </div>
-      </Header>
-
-      <Layout className="bg-white">
-        <Sider
-          theme="light"
-          width={236}
-          collapsedWidth={72}
-          collapsed={collapsed}
-          breakpoint="lg"
-          onBreakpoint={(broken) => setCollapsed(broken)}
-          trigger={null}
-          style={{ background: '#183BFF' }}
-        >
-          <div className="flex h-full flex-col">
-            {/* Logo chỉ nằm ở header; sidebar giữ nguyên màu xanh và toàn bộ mục điều hướng. */}
-            <nav className="mt-5 flex-1 space-y-1.5 px-3 py-2">
-              {sidebarItems.map((item) => (
-                <Tooltip key={`side-${item.to}-${item.label}`} title={collapsed ? item.label : undefined} placement="right">
-                  <NavLink
-                    to={item.to}
-                    end={item.to === '/' || item.to === '/pos'}
-                    className={({ isActive }) =>
-                      `${navClass({ isActive })} ${collapsed ? 'justify-center px-0' : ''}`
-                    }
-                  >
-                    <Icon name={item.icon} size={16} strokeWidth={1.6} />
-                    {!collapsed && <span>{item.label}</span>}
-                  </NavLink>
-                </Tooltip>
-              ))}
-            </nav>
-
-            <div className="border-t border-white/20 p-3">
-              <Button
-                type="text"
-                block
-                onClick={() => setCollapsed((value) => !value)}
-                icon={<Icon name="chevron" size={15} strokeWidth={1.6} />}
-                className={`!text-white hover:!bg-white/15 ${collapsed ? '!justify-center' : '!justify-start'}`}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:hidden"
+                aria-label="Mở menu điều hướng"
               >
-                {!collapsed && 'Thu gọn menu'}
-              </Button>
+                <Icon name="menu" size={18} />
+              </button>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-medium text-slate-400">Quản trị BookMark</p>
+                <h1 className="truncate text-sm font-semibold text-slate-900 sm:text-[15px]">{currentTitle}</h1>
+              </div>
             </div>
-          </div>
-        </Sider>
 
-        <Layout className="bg-white">
-          <Content className="mx-auto w-full max-w-6xl px-4 py-5">
-            <Outlet />
-          </Content>
-          <Footer className="!border-t !border-line !bg-white !py-4">
-            <div className="flex items-center gap-2 text-sm text-muted">
-              <Logo className="h-8" />
-              <span>© 2026 BookMark. Tất cả quyền được bảo lưu.</span>
+            <div className="flex items-center gap-2 sm:gap-3">
+              <Link
+                to="/"
+                className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-[#183bff]/30 hover:text-[#183bff] sm:inline-flex"
+              >
+                <Icon name="home" size={15} />
+                <span>Về cửa hàng</span>
+              </Link>
+
+              {roleLabel && (
+                <span className="hidden rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#183bff] md:inline-flex">
+                  {roleLabel}
+                </span>
+              )}
+
+              <div className="hidden items-center gap-2 pl-1 sm:flex">
+                <Avatar size={30} className="!bg-slate-100 !text-slate-600" icon={<Icon name="user" size={15} />} />
+                <div className="hidden leading-tight lg:block">
+                  <p className="text-[11px] text-slate-400">Xin chào,</p>
+                  <p className="max-w-[140px] truncate text-sm font-medium text-slate-700">{displayName}</p>
+                </div>
+              </div>
+
+              <Tooltip title="Đăng xuất">
+                <Button
+                  size="small"
+                  onClick={handleLogout}
+                  icon={<Icon name="logout" size={14} />}
+                  className="!h-9 !rounded-lg !border-slate-200 !bg-white !px-3 !text-slate-600 hover:!border-red-200 hover:!bg-red-50 hover:!text-red-600"
+                >
+                  <span className="hidden sm:inline">Đăng xuất</span>
+                </Button>
+              </Tooltip>
             </div>
-          </Footer>
-        </Layout>
-      </Layout>
-    </Layout>
+          </header>
+
+          <main className="flex-1 px-4 py-5 sm:px-6 sm:py-6">
+            <div className="mx-auto w-full max-w-7xl">
+              <Outlet />
+            </div>
+          </main>
+
+          <footer className="border-t border-slate-200/80 bg-white px-4 py-3 sm:px-6">
+            <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 text-xs text-slate-400">
+              <span>© 2026 BookMark. Hệ thống quản trị nhà sách.</span>
+              <span className="hidden sm:inline">POS &amp; Quản lý</span>
+            </div>
+          </footer>
+        </div>
+      </div>
+
+      <Drawer
+        open={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        placement="left"
+        width={280}
+        styles={{ body: { padding: 0 }, header: { display: 'none' } }}
+      >
+        {nav}
+      </Drawer>
+    </div>
   )
 }

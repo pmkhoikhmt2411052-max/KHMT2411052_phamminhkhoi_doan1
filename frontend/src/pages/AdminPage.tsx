@@ -1,21 +1,29 @@
-import { Alert, Card, Col, Row, Spin, Statistic, Tabs, Typography } from 'antd'
-import { useEffect, useState } from 'react'
+import { Alert, Tabs, Typography } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AdminBaoCao } from '../components/AdminBaoCao'
 import { AdminComboTab } from '../components/AdminComboTab'
 import { AdminDanhMucTab } from '../components/AdminDanhMucTab'
 import { AdminSanPhamTab } from '../components/AdminSanPhamTab'
 import { AdminTaiKhoan } from '../components/AdminTaiKhoan'
 import { Icon, type IconName } from '../components/Icon'
-import { Logo } from '../components/Logo'
 import { ApiError } from '../services/api'
 import { catalogService, type DanhMucNode } from '../services/catalog.service'
 import { posService } from '../services/pos.service'
 
-const { Title, Paragraph, Text } = Typography
+const { Title, Text } = Typography
 
 interface CategoryStat {
   tenDanhMuc: string
   total: number
+}
+
+type AdminTabKey = 'tong-quan' | 'san-pham' | 'combo' | 'nhom-hang' | 'tai-khoan' | 'bao-cao'
+
+const VALID_TABS: AdminTabKey[] = ['tong-quan', 'san-pham', 'combo', 'nhom-hang', 'tai-khoan', 'bao-cao']
+
+function normalizeTab(value: string | null): AdminTabKey {
+  return VALID_TABS.includes((value ?? '') as AdminTabKey) ? (value as AdminTabKey) : 'tong-quan'
 }
 
 /** API /danh-muc trả cây: đếm cả danh mục cha và con đang hoạt động. */
@@ -23,7 +31,6 @@ function countCategories(nodes: DanhMucNode[]): number {
   return nodes.reduce((total, node) => total + 1 + countCategories(node.con), 0)
 }
 
-/** Chọn icon 2D phẳng cho từng nhóm danh mục (chỉ thuần trình bày). */
 function categoryIcon(name: string): IconName {
   const key = name.toLowerCase()
   if (/combo|ưu đãi|khuyến mãi/.test(key)) return 'gift'
@@ -33,9 +40,17 @@ function categoryIcon(name: string): IconName {
   return 'book'
 }
 
-/** Trang quản trị: dùng số liệu thật từ các API đã có (không gọi API báo cáo mới). */
+function formatPercent(value: number, total: number): string {
+  if (total <= 0) return '0%'
+  return `${Math.round((value / total) * 100)}%`
+}
+
+/** Trang quản trị: tổng quan + các tab quản lý (giữ nguyên logic/route hiện có). */
 export function AdminPage() {
-  const [tab, setTab] = useState('tong-quan')
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = normalizeTab(searchParams.get('tab'))
+
   const [categories, setCategories] = useState<DanhMucNode[]>([])
   const [totalProducts, setTotalProducts] = useState(0)
   const [totalOrders, setTotalOrders] = useState(0)
@@ -80,149 +95,168 @@ export function AdminPage() {
     }
   }, [])
 
-  if (loading) {
-    return (
-      <div className="grid min-h-96 place-items-center">
-        <Spin size="large" />
-      </div>
-    )
+  const totalCategoryCount = useMemo(() => countCategories(categories), [categories])
+
+  const setTab = (next: string) => {
+    const tab = normalizeTab(next)
+    if (tab === 'tong-quan') {
+      setSearchParams({}, { replace: true })
+    } else {
+      setSearchParams({ tab }, { replace: true })
+    }
   }
 
-  if (error) {
-    return <Alert type="error" showIcon message={error} />
-  }
-
-  const max = Math.max(1, ...categoryStats.map((item) => item.total))
+  const kpis = [
+    {
+      label: 'Tổng sản phẩm',
+      value: totalProducts,
+      note: 'Đang quản lý trong catalog',
+      icon: 'package' as IconName,
+      iconWrap: 'bg-blue-50 text-[#183bff]',
+    },
+    {
+      label: 'Tổng danh mục',
+      value: totalCategoryCount,
+      note: 'Bao gồm danh mục cha và con',
+      icon: 'book' as IconName,
+      iconWrap: 'bg-emerald-50 text-emerald-600',
+    },
+    {
+      label: 'Đơn hàng',
+      value: totalOrders,
+      note: 'Đơn POS đã ghi nhận',
+      icon: 'receipt' as IconName,
+      iconWrap: 'bg-amber-50 text-amber-600',
+    },
+  ]
 
   return (
-    <div className="admin-dashboard space-y-6">
-      <Card className="admin-intro-card !border-line">
-        <div className="flex items-center gap-3">
-          <Logo className="h-10" />
-          <div>
-            <Title level={2} className="!mb-1 !text-[26px] !font-bold !text-primary">
-              Quản trị hệ thống
-            </Title>
-            <Text type="secondary">Quản lý toàn bộ hệ thống BookMark</Text>
-          </div>
+    <div className="space-y-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Hệ thống BookMark</p>
+          <Title level={2} className="!mb-1 !mt-1 !text-[28px] !font-bold !text-slate-900">
+            Quản trị hệ thống
+          </Title>
+          <Text className="!text-sm !text-slate-500">
+            Theo dõi số liệu và quản lý vận hành cửa hàng từ một nơi.
+          </Text>
         </div>
-        <Paragraph type="secondary" className="!mb-0 !mt-3 !text-sm">
-          Tổng quan số liệu sản phẩm, danh mục và đơn hàng POS trong hệ thống BookMark.
-        </Paragraph>
-      </Card>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('san-pham')}
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs transition hover:border-[#183bff]/30 hover:text-[#183bff]"
+          >
+            <span className="text-base leading-none">+</span>
+            Thêm sản phẩm
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/pos')}
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#183bff] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1233d6]"
+          >
+            <Icon name="cart" size={16} className="!text-white" />
+            Mở quầy bán hàng POS
+          </button>
+        </div>
+      </div>
 
       <Tabs
-        className="admin-tabs"
-        activeKey={tab}
+        activeKey={activeTab}
         onChange={setTab}
+        className="admin-tabs-modern"
         items={[
           {
             key: 'tong-quan',
             label: 'Tổng quan',
             children: (
               <div className="space-y-5">
-                <Row gutter={[16, 16]}>
-                  <Col xs={24} sm={8}>
-                    <Card className="admin-stat-card !border-line">
-                      <Icon name="package" size={17} className="admin-stat-icon absolute right-5 top-5" />
-                      <Statistic
-                        title="Tổng sản phẩm"
-                        value={totalProducts}
-                        valueStyle={{ color: '#171923', fontWeight: 700 }}
-                      />
-                      <span className="admin-status">
-                        <span className="admin-status-dot" />
-                        Đang hoạt động
-                      </span>
-                    </Card>
-                  </Col>
-                  <Col xs={24} sm={8}>
-                    <Card className="admin-stat-card !border-line">
-                      <Icon name="book" size={17} className="admin-stat-icon absolute right-5 top-5" />
-                      <Statistic
-                        title="Tổng danh mục"
-                        value={countCategories(categories)}
-                        valueStyle={{ color: '#171923', fontWeight: 700 }}
-                      />
-                      <span className="admin-status">
-                        <span className="admin-status-dot" />
-                        Mới cập nhật
-                      </span>
-                    </Card>
-                  </Col>
-                  <Col xs={24} sm={8}>
-                    <Card className="admin-stat-card !border-line">
-                      <Icon name="receipt" size={17} className="admin-stat-icon absolute right-5 top-5" />
-                      <Statistic
-                        title="Đơn hàng"
-                        value={totalOrders}
-                        valueStyle={{ color: '#171923', fontWeight: 700 }}
-                      />
-                      <span className="admin-status">
-                        <span className="admin-status-dot" />
-                        Đang hoạt động
-                      </span>
-                    </Card>
-                  </Col>
-                </Row>
+                {error && <Alert type="error" showIcon message={error} />}
 
-                <Card
-                  className="admin-panel-card !border-line"
-                  title={<span className="text-base font-semibold text-primary">Số sản phẩm theo danh mục</span>}
-                  extra={<Text type="secondary" className="!text-xs">Top 5 danh mục</Text>}
-                >
-                  {categoryStats.length === 0 ? (
-                    <Text type="secondary">Chưa có danh mục để hiển thị.</Text>
-                  ) : (
-                    <div className="space-y-4">
-                      {categoryStats.map((item) => (
-                        <div key={item.tenDanhMuc}>
-                          <div className="mb-1.5 flex items-center justify-between text-sm">
-                            <span className="flex min-w-0 items-center gap-2">
-                              <Icon name={categoryIcon(item.tenDanhMuc)} size={15} className="category-icon" />
-                              <span className="truncate text-ink">{item.tenDanhMuc}</span>
-                            </span>
-                            <span className="font-semibold text-primary">{item.total}</span>
-                          </div>
-                          <div className="category-track">
-                            <div
-                              className="category-fill"
-                              style={{ width: `${Math.round((item.total / max) * 100)}%` }}
-                            />
-                          </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  {kpis.map((item) => (
+                    <div
+                      key={item.label}
+                      className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-medium text-slate-500">{item.label}</p>
+                          <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight text-slate-900">
+                            {loading ? '—' : item.value.toLocaleString('vi-VN')}
+                          </p>
+                        </div>
+                        <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${item.iconWrap}`}>
+                          <Icon name={item.icon} size={18} />
+                        </span>
+                      </div>
+                      <p className="mt-4 text-xs text-slate-500">{item.note}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold text-slate-900">Phân bổ sản phẩm theo danh mục</h2>
+                      <p className="mt-1 text-sm text-slate-500">Số lượng sản phẩm đang có trong các danh mục gốc.</p>
+                    </div>
+                    <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#183bff]">
+                      Top 5 danh mục
+                    </span>
+                  </div>
+
+                  {loading ? (
+                    <div className="mt-6 space-y-4">
+                      {Array.from({ length: 4 }).map((_, index) => (
+                        <div key={index} className="space-y-2">
+                          <div className="h-4 w-40 animate-pulse rounded bg-slate-100" />
+                          <div className="h-2 rounded-full bg-slate-100" />
                         </div>
                       ))}
                     </div>
+                  ) : categoryStats.length === 0 ? (
+                    <p className="mt-6 text-sm text-slate-500">Chưa có danh mục để hiển thị.</p>
+                  ) : (
+                    <div className="mt-6 space-y-4">
+                      {categoryStats.map((item) => {
+                        const ratio = totalProducts > 0 ? Math.min(1, item.total / totalProducts) : 0
+                        return (
+                          <div key={item.tenDanhMuc}>
+                            <div className="mb-2 flex items-center justify-between gap-4 text-sm">
+                              <span className="flex min-w-0 items-center gap-2.5 text-slate-700">
+                                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-slate-500">
+                                  <Icon name={categoryIcon(item.tenDanhMuc)} size={14} />
+                                </span>
+                                <span className="truncate font-medium">{item.tenDanhMuc}</span>
+                              </span>
+                              <span className="shrink-0 font-semibold tabular-nums text-slate-900">
+                                {item.total.toLocaleString('vi-VN')}
+                                <span className="ml-2 text-xs font-medium text-slate-400">{formatPercent(item.total, totalProducts)}</span>
+                              </span>
+                            </div>
+                            <div className="h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                              <div
+                                className="h-full origin-left rounded-full bg-[#183bff] transition-transform duration-300 motion-reduce:transition-none"
+                                style={{ transform: `scaleX(${ratio})` }}
+                              />
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
                   )}
-                </Card>
+                </div>
               </div>
             ),
           },
-          {
-            key: 'san-pham',
-            label: 'Sản phẩm',
-            children: <AdminSanPhamTab />,
-          },
-          {
-            key: 'combo',
-            label: 'Combo',
-            children: <AdminComboTab />,
-          },
-          {
-            key: 'nhom-hang',
-            label: 'Nhóm hàng',
-            children: <AdminDanhMucTab />,
-          },
-          {
-            key: 'tai-khoan',
-            label: 'Tài khoản',
-            children: <AdminTaiKhoan />,
-          },
-          {
-            key: 'bao-cao',
-            label: 'Báo cáo',
-            children: <AdminBaoCao />,
-          },
+          { key: 'san-pham', label: 'Sản phẩm', children: <AdminSanPhamTab /> },
+          { key: 'combo', label: 'Combo & Bộ truyện', children: <AdminComboTab /> },
+          { key: 'nhom-hang', label: 'Nhóm hàng', children: <AdminDanhMucTab /> },
+          { key: 'tai-khoan', label: 'Tài khoản', children: <AdminTaiKhoan /> },
+          { key: 'bao-cao', label: 'Báo cáo', children: <AdminBaoCao /> },
         ]}
       />
     </div>

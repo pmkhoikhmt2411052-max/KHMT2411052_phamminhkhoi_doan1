@@ -40,19 +40,19 @@ function HomeRedirect() {
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/dang-nhap" element={<LoginPage />} />
-      <Route path="/dang-ky" element={<RegisterPage />} />
-      {/* Quên/đặt lại mật khẩu — public, không yêu cầu đăng nhập. */}
-      <Route path="/quen-mat-khau" element={<QuenMatKhauPage />} />
-      <Route path="/dat-lai-mat-khau" element={<DatLaiMatKhauPage />} />
       <Route path="/login" element={<Navigate to="/dang-nhap" replace />} />
       <Route path="/khong-co-quyen" element={<ForbiddenPage />} />
 
-      {/* UC11 — storefront công khai: trang chủ, danh sách và chi tiết sản phẩm. */}
+      {/* Storefront công khai (gồm cả trang xác thực để có Header/Footer). */}
       <Route element={<PublicLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/san-pham" element={<SanPhamListPage />} />
         <Route path="/san-pham/:id" element={<SanPhamChiTietPage />} />
+        <Route path="/dang-nhap" element={<LoginPage />} />
+        <Route path="/dang-ky" element={<RegisterPage />} />
+        {/* Quên/đặt lại mật khẩu — public, không yêu cầu đăng nhập. */}
+        <Route path="/quen-mat-khau" element={<QuenMatKhauPage />} />
+        <Route path="/dat-lai-mat-khau" element={<DatLaiMatKhauPage />} />
       </Route>
 
       {/* Giỏ hàng, thanh toán, đặt trước và đơn hàng của khách dùng chung storefront. */}

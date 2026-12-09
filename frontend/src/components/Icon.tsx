@@ -25,6 +25,10 @@ export type IconName =
   | 'truck'
   | 'sparkles'
   | 'pencil'
+  | 'eye'
+  | 'eyeOff'
+  | 'check'
+  | 'arrowLeft'
 
 const PATHS: Record<IconName, ReactNode> = {
   home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
@@ -140,6 +144,20 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="m14.5 5.5 3 3" />
     </>
   ),
+  eye: (
+    <>
+      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+      <circle cx="12" cy="12" r="2.7" />
+    </>
+  ),
+  eyeOff: (
+    <>
+      <path d="M3 3l18 18M10.6 10.7a2 2 0 1 0 2.8 2.8" />
+      <path d="M9.5 5.1A11.4 11.4 0 0 1 12 4.8c6.5 0 10 7.2 10 7.2a15.6 15.6 0 0 1-3.8 4.5M6.2 6.3C2.8 8.2 1 12 1 12s3.5 7.2 11 7.2c1.8 0 3.4-.4 4.8-1" />
+    </>
+  ),
+  check: <path d="m5 12 4.2 4.2L19 6.5" />,
+  arrowLeft: <path d="M19 12H5M12 5l-7 7 7 7" />,
 }
 
 interface IconProps {
