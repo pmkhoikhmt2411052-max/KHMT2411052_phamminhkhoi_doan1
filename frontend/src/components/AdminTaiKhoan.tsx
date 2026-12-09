@@ -202,6 +202,7 @@ export function AdminTaiKhoan() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <Input.Search
           allowClear
+          aria-label="Tìm tài khoản nhân viên"
           placeholder="Tìm tên đăng nhập, họ tên hoặc email"
           className="w-full sm:max-w-sm"
           value={keyword}

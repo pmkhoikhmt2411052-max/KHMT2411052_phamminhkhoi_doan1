@@ -246,6 +246,7 @@ export function AdminSanPhamTab() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <Input.Search
           allowClear
+          aria-label="Tìm sản phẩm"
           placeholder="Tìm theo tên hoặc mã sản phẩm"
           className="w-full sm:max-w-xs"
           value={keyword}

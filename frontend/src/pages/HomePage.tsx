@@ -63,11 +63,7 @@ function useCountdown() {
   }, [now])
 }
 
-function FlashSaleCard({ product, index }: { product: SanPhamPublicDto; index: number }) {
-  const label = product.conHang ? 'Đang mở bán' : 'Hết hàng'
-  const fillWidth = product.conHang ? (index % 2 === 0 ? '72%' : '58%') : '100%'
-  const barColor = product.conHang ? 'bg-[#ee4248]' : 'bg-slate-300'
-  const trackColor = product.conHang ? 'bg-red-100' : 'bg-slate-100'
+function FlashSaleCard({ product }: { product: SanPhamPublicDto }) {
   return (
     <Link
       to={`/san-pham/${product.id}`}
@@ -80,10 +76,9 @@ function FlashSaleCard({ product, index }: { product: SanPhamPublicDto; index: n
         <p className="line-clamp-2 min-h-[2.5rem] text-[13.5px] leading-snug text-slate-800 transition-colors group-hover:text-[#183bff]">{product.tenSp}</p>
         <p className="mt-2 text-base font-bold text-[#dc2626]">{formatMoneyWhole(product.giaBan)}</p>
         <div className="mt-auto pt-2">
-          <div className={`relative flex h-5 items-center justify-center overflow-hidden rounded-full ${trackColor}`}>
-            <div className={`absolute inset-y-0 left-0 rounded-full ${barColor}`} style={{ width: fillWidth }} aria-hidden="true" />
-            <span className={`relative z-10 px-2 text-[11px] font-semibold ${product.conHang ? 'text-white drop-shadow-sm' : 'text-slate-500'}`}>{label}</span>
-          </div>
+          <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${product.conHang ? 'bg-red-50 text-[#dc2626]' : 'bg-slate-100 text-slate-500'}`}>
+            {product.conHang ? 'Còn hàng' : 'Hết hàng'}
+          </span>
         </div>
       </div>
     </Link>
@@ -362,7 +357,7 @@ export function HomePage() {
                 {newBooksLoading
                   ? Array.from({ length: 5 }).map((_, index) => <FlashSaleSkeleton key={`flash-skeleton-${index}`} />)
                   : flashSaleProducts.length > 0
-                    ? flashSaleProducts.map((product, index) => <FlashSaleCard key={product.id} product={product} index={index} />)
+                    ? flashSaleProducts.map((product) => <FlashSaleCard key={product.id} product={product} />)
                     : <div className="col-span-full rounded-xl bg-white p-6 text-center text-sm text-slate-500">Chưa có sản phẩm để hiển thị.</div>}
               </div>
             )}

@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import type { SanPhamPublicDto } from '../services/catalog.service'
 import { formatMoneyWhole } from '../utils/money'
 import { SanPhamImage } from './SanPhamImage'
@@ -8,8 +8,8 @@ interface BookCardProps {
 }
 
 /**
- * Thẻ sản phẩm storefront phong cách Fahasa.
- * Chỉ hiển thị dữ liệu công khai có thật; không bịa đánh giá/số đã bán/giá gốc.
+ * Thẻ sản phẩm storefront.
+ * Chỉ hiển thị dữ liệu công khai có thật; không bịa đánh giá, số đã bán hay giá gốc.
  */
 export function BookCard({ product }: BookCardProps) {
   const detailPath = `/san-pham/${product.id}`
@@ -45,24 +45,11 @@ export function BookCard({ product }: BookCardProps) {
           </span>
         </div>
 
-        <div className="mt-auto flex items-center justify-between gap-2 pt-1.5">
-          <div className="flex items-center gap-0.5 text-slate-200" aria-label="Chưa có đánh giá">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <svg
-                key={index}
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                className="h-3.5 w-3.5"
-                aria-hidden="true"
-              >
-                <path d="M10 15.27 16.18 19l-1.64-7.03L20 7.24l-7.19-.61L10 0 7.19 6.63 0 7.24l5.46 4.73L3.82 19z" />
-              </svg>
-            ))}
-          </div>
-          {!product.conHang && (
+        {!product.conHang && (
+          <div className="mt-auto pt-2">
             <span className="text-[11px] font-medium text-slate-400">Hết hàng</span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </Link>
   )

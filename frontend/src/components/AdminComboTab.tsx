@@ -374,6 +374,7 @@ export function AdminComboTab() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <Input.Search
           allowClear
+          aria-label="Tìm combo hoặc bộ truyện"
           placeholder="Tìm tên hoặc mã combo"
           className="w-full sm:max-w-xs"
           value={keyword}
