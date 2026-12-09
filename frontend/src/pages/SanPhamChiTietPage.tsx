@@ -12,7 +12,6 @@ import { useCart } from '../routes/CartContext'
 import { ApiError } from '../services/api'
 import {
   catalogService,
-  tenLoaiSanPham,
   type SanPhamChiTietDto,
   type SanPhamListResponse,
   type SanPhamPublicDto,
@@ -24,7 +23,7 @@ const MAX_QUANTITY = 9999
 /** Lấy dư 1 phần tử để sau khi loại sản phẩm hiện tại vẫn còn tối đa 8 gợi ý. */
 const RELATED_PAGE_SIZE = 9
 const RELATED_LIMIT = 8
-const DESCRIPTION_CLAMP_LENGTH = 320
+const DESCRIPTION_CLAMP_LENGTH = 400
 
 const RELATED_GRID_CLASS = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5'
 
@@ -81,12 +80,30 @@ function PolicyRow({ icon, title, desc }: { icon: 'truck' | 'receipt' | 'package
   )
 }
 
-function SpecRow({ label, value }: { label: string; value?: string | number | null }) {
-  if (value === undefined || value === null || value === '') return null
+interface SpecRowData {
+  label: string
+  value?: string | number | null
+  href?: string
+  emphasize?: boolean
+  showWhenEmpty?: boolean
+}
+
+function SpecRow({ label, value, href, emphasize, showWhenEmpty }: SpecRowData) {
+  const hasValue = value !== undefined && value !== null && String(value).trim() !== ''
+  if (!hasValue && !showWhenEmpty) return null
+  const display = hasValue ? value : 'Đang cập nhật'
   return (
-    <div className="grid grid-cols-[140px_minmax(0,1fr)] gap-3 border-b border-slate-100 py-3 text-sm last:border-b-0 sm:grid-cols-[180px_minmax(0,1fr)]">
-      <span className="text-muted">{label}</span>
-      <span className="font-medium text-ink">{value}</span>
+    <div className="grid grid-cols-[140px_minmax(0,1fr)] gap-3 border-b border-slate-100 py-2.5 text-sm last:border-b-0 sm:grid-cols-[208px_minmax(0,1fr)]">
+      <span className="text-sm text-slate-500">{label}</span>
+      {href && hasValue ? (
+        <Link to={href} className="text-sm font-medium text-[#183bff] hover:underline">
+          {display}
+        </Link>
+      ) : (
+        <span className={`text-sm font-medium ${emphasize && hasValue ? 'text-[#183bff]' : 'text-slate-800'}`}>
+          {display}
+        </span>
+      )}
     </div>
   )
 }
@@ -376,20 +393,24 @@ export function SanPhamChiTietPage() {
 
   if (!product) return null
 
-  const loaiLabel = tenLoaiSanPham(product.loaiSp)
   const relatedTitle = product.loaiSp === 'DO_DUNG_HOC_TAP' ? 'Sản phẩm liên quan' : 'BookMark giới thiệu'
   const stockLabel = product.conHang ? 'Còn hàng' : 'Hết hàng'
+  const nhaCungCap = product.tenNhaCungCap?.trim() || null
 
-  const specRows: Array<{ label: string; value?: string | number | null }> = [
-    { label: 'Mã hàng', value: product.maSp },
-    { label: 'Nhà cung cấp', value: product.nhaXuatBan || null },
-    { label: 'Tác giả', value: product.tacGia || null },
-    { label: 'NXB', value: product.nhaXuatBan || null },
+  const specRows: SpecRowData[] = [
+    { label: 'Mã hàng', value: product.maSp, showWhenEmpty: true },
+    { label: 'Tên Nhà Cung Cấp', value: nhaCungCap, showWhenEmpty: true, emphasize: true },
+    { label: 'Tác giả', value: product.tacGia, showWhenEmpty: true },
+    { label: 'Người Dịch', value: product.nguoiDich },
+    { label: 'NXB', value: product.nhaXuatBan, showWhenEmpty: true },
     { label: 'Năm XB', value: product.namXuatBan ?? null },
-    { label: 'ISBN', value: product.isbn || null },
-    { label: 'Danh mục', value: product.danhMuc.tenDanhMuc },
-    { label: 'Loại sản phẩm', value: loaiLabel },
-    { label: 'Tình trạng kho', value: stockLabel },
+    { label: 'Ngôn Ngữ', value: product.ngonNgu },
+    { label: 'Trọng lượng (gr)', value: product.trongLuongGr ?? null },
+    { label: 'Kích Thước Bao Bì', value: product.kichThuocBaoBi },
+    { label: 'Số trang', value: product.soTrang ?? null },
+    { label: 'Hình thức', value: product.hinhThucBia },
+    { label: 'Danh mục', value: product.danhMuc.tenDanhMuc, href: `/san-pham?danhMucId=${product.danhMuc.id}`, showWhenEmpty: true, emphasize: true },
+    { label: 'Tình trạng kho', value: stockLabel, showWhenEmpty: true },
   ]
 
   const activeGalleryImage = galleryImages[safeSelectedIndex] ?? galleryImages[0]
@@ -562,9 +583,9 @@ export function SanPhamChiTietPage() {
               </h1>
 
               <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
-                {product.nhaXuatBan && (
+                {(product.tenNhaCungCap || product.nhaXuatBan) && (
                   <p className="text-slate-500">
-                    Nhà cung cấp: <span className="font-medium text-[#183bff]">{product.nhaXuatBan}</span>
+                    Nhà cung cấp: <span className="font-medium text-[#183bff]">{product.tenNhaCungCap || product.nhaXuatBan}</span>
                   </p>
                 )}
                 {product.tacGia && (
@@ -688,34 +709,43 @@ export function SanPhamChiTietPage() {
           </section>
 
           <section className="rounded-[10px] border border-line bg-white p-5 shadow-sm">
-            <h2 className="text-base font-bold text-ink">Thông tin chi tiết</h2>
+            <h2 className="text-base font-bold text-slate-900">Thông tin chi tiết</h2>
             <div className="mt-3">
               {specRows.map((row) => (
-                <SpecRow key={row.label} label={row.label} value={row.value} />
+                <SpecRow key={row.label} {...row} />
               ))}
             </div>
           </section>
 
           <section className="rounded-[10px] border border-line bg-white p-5 shadow-sm">
-            <h2 className="text-base font-bold text-ink">Mô tả sản phẩm</h2>
+            <h2 className="text-base font-bold text-slate-900">Mô tả sản phẩm</h2>
             {product.moTa ? (
               <div className="mt-3">
-                <div className={`whitespace-pre-line text-sm leading-relaxed text-ink ${hasLongDescription && !descriptionExpanded ? 'line-clamp-6' : ''}`}>
-                  {product.moTa}
+                <div className="relative">
+                  <div
+                    className={`whitespace-pre-line text-sm leading-relaxed text-slate-700 ${hasLongDescription && !descriptionExpanded ? 'max-h-[220px] overflow-hidden' : ''}`}
+                  >
+                    {product.moTa}
+                  </div>
+                  {hasLongDescription && !descriptionExpanded && (
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent" aria-hidden="true" />
+                  )}
                 </div>
                 {hasLongDescription && (
-                  <button
-                    type="button"
-                    onClick={() => setDescriptionExpanded((value) => !value)}
-                    className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-primary-hover"
-                  >
-                    {descriptionExpanded ? 'Thu gọn' : 'Xem thêm'}
-                    <Icon name="chevron" size={14} className={descriptionExpanded ? '-rotate-90 transition' : 'rotate-90 transition'} />
-                  </button>
+                  <div className="mt-3 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setDescriptionExpanded((value) => !value)}
+                      className="inline-flex items-center gap-1 text-sm font-semibold text-[#183bff] transition hover:text-[#122ed6]"
+                    >
+                      {descriptionExpanded ? 'Thu gọn' : 'Xem thêm'}
+                      <Icon name="chevron" size={14} className={descriptionExpanded ? '-rotate-90 transition' : 'rotate-90 transition'} />
+                    </button>
+                  </div>
                 )}
               </div>
             ) : (
-              <p className="mt-3 text-sm text-muted">Sản phẩm chưa có nội dung mô tả.</p>
+              <p className="mt-3 text-sm text-slate-500">Sản phẩm chưa có nội dung mô tả.</p>
             )}
 
             {product.thanhPhan.length > 0 && (

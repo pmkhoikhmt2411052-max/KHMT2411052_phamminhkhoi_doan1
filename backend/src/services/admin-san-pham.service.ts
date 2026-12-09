@@ -25,8 +25,15 @@ type SanPhamAdminRow = {
   ten_sp: string
   loai_sp: string
   tac_gia: string | null
+  nguoi_dich: string | null
+  ten_nha_cung_cap: string | null
   nha_xuat_ban: string | null
   nam_xuat_ban: number | null
+  ngon_ngu: string | null
+  trong_luong_gr: number | null
+  kich_thuoc_bao_bi: string | null
+  so_trang: number | null
+  hinh_thuc_bia: string | null
   mo_ta: string | null
   hinh_anh: string | null
   gia_ban: unknown
@@ -108,8 +115,15 @@ async function create(input: CreateSanPhamInput) {
         tenSp: input.tenSp,
         loaiSp: input.loaiSp,
         tacGia: input.tacGia ?? null,
+        nguoiDich: input.nguoiDich ?? null,
+        tenNhaCungCap: input.tenNhaCungCap ?? null,
         nhaXuatBan: input.nhaXuatBan ?? null,
         namXuatBan: input.namXuatBan ?? null,
+        ngonNgu: input.ngonNgu ?? null,
+        trongLuongGr: input.trongLuongGr ?? null,
+        kichThuocBaoBi: input.kichThuocBaoBi ?? null,
+        soTrang: input.soTrang ?? null,
+        hinhThucBia: input.hinhThucBia ?? null,
         moTa: input.moTa ?? null,
         hinhAnh: input.hinhAnh ?? null,
         giaBan: input.giaBan,
@@ -236,8 +250,9 @@ async function query(options: {
 
   const rows = await prisma.$queryRaw<SanPhamAdminRow[]>(Prisma.sql`
     SELECT sp."id", sp."ma_sp", sp."isbn", sp."ten_sp", sp."loai_sp",
-           sp."tac_gia", sp."nha_xuat_ban", sp."nam_xuat_ban", sp."mo_ta",
-           sp."hinh_anh", sp."gia_ban", sp."so_luong_ton", sp."nguong_ton_toi_thieu",
+           sp."tac_gia", sp."nguoi_dich", sp."ten_nha_cung_cap", sp."nha_xuat_ban", sp."nam_xuat_ban",
+           sp."ngon_ngu", sp."trong_luong_gr", sp."kich_thuoc_bao_bi", sp."so_trang", sp."hinh_thuc_bia",
+           sp."mo_ta", sp."hinh_anh", sp."gia_ban", sp."so_luong_ton", sp."nguong_ton_toi_thieu",
            sp."trang_thai", sp."ngay_tao", sp."ngay_cap_nhat", sp."danh_muc_id",
            sp."nha_cung_cap_id", dm."ten_danh_muc" AS "danh_muc_ten",
            dm."slug" AS "danh_muc_slug", dm."trang_thai" AS "danh_muc_trang_thai",
@@ -269,8 +284,15 @@ async function query(options: {
         tenSp: row.ten_sp,
         loaiSp: row.loai_sp,
         tacGia: row.tac_gia,
+        nguoiDich: row.nguoi_dich,
+        tenNhaCungCap: row.ten_nha_cung_cap,
         nhaXuatBan: row.nha_xuat_ban,
         namXuatBan: row.nam_xuat_ban,
+        ngonNgu: row.ngon_ngu,
+        trongLuongGr: row.trong_luong_gr,
+        kichThuocBaoBi: row.kich_thuoc_bao_bi,
+        soTrang: row.so_trang,
+        hinhThucBia: row.hinh_thuc_bia,
         moTa: row.mo_ta,
         hinhAnh: row.hinh_anh,
         giaBan: row.gia_ban,
@@ -340,8 +362,15 @@ async function findById(id: string) {
       tenSp: sp.tenSp,
       loaiSp: sp.loaiSp,
       tacGia: sp.tacGia,
+      nguoiDich: (sp as any).nguoiDich ?? null,
+      tenNhaCungCap: (sp as any).tenNhaCungCap ?? null,
       nhaXuatBan: sp.nhaXuatBan,
       namXuatBan: sp.namXuatBan,
+      ngonNgu: (sp as any).ngonNgu ?? null,
+      trongLuongGr: (sp as any).trongLuongGr ?? null,
+      kichThuocBaoBi: (sp as any).kichThuocBaoBi ?? null,
+      soTrang: (sp as any).soTrang ?? null,
+      hinhThucBia: (sp as any).hinhThucBia ?? null,
       moTa: sp.moTa,
       hinhAnh: sp.hinhAnh,
       giaBan: sp.giaBan,

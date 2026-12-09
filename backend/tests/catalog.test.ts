@@ -130,10 +130,12 @@ function assertNoInternalFields(value: unknown): void {
   }
 }
 
-// Danh sách field được phép của DTO admin — khớp docs/api.md mục 3.3.
+// Danh sách field được phép của DTO admin (mở rộng thông số chi tiết sách; vẫn không lộ field nội bộ nhạy cảm).
 const ADMIN_SP_KEYS = [
   'id', 'danhMucId', 'nhaCungCapId', 'maSp', 'isbn', 'tenSp', 'loaiSp',
-  'tacGia', 'nhaXuatBan', 'namXuatBan', 'moTa', 'hinhAnh', 'giaBan',
+  'tacGia', 'nguoiDich', 'tenNhaCungCap', 'nhaXuatBan', 'namXuatBan',
+  'ngonNgu', 'trongLuongGr', 'kichThuocBaoBi', 'soTrang', 'hinhThucBia',
+  'moTa', 'hinhAnh', 'giaBan',
   'soLuongTon', 'nguongTonToiThieu', 'trangThai', 'ngayTao', 'ngayCapNhat',
   'danhMuc', 'nhaCungCapTen',
 ]

@@ -37,8 +37,15 @@ export interface AdminSanPhamDto {
   tenSp: string
   loaiSp: LoaiSanPham
   tacGia: string | null
+  nguoiDich: string | null
+  tenNhaCungCap: string | null
   nhaXuatBan: string | null
   namXuatBan: number | null
+  ngonNgu: string | null
+  trongLuongGr: number | null
+  kichThuocBaoBi: string | null
+  soTrang: number | null
+  hinhThucBia: string | null
   moTa: string | null
   hinhAnh: string | null
   giaBan: string
@@ -87,8 +94,15 @@ export interface CreateSanPhamInput {
   isbn?: string | null
   nhaCungCapId?: number | null
   tacGia?: string | null
+  nguoiDich?: string | null
+  tenNhaCungCap?: string | null
   nhaXuatBan?: string | null
   namXuatBan?: number | null
+  ngonNgu?: string | null
+  trongLuongGr?: number | null
+  kichThuocBaoBi?: string | null
+  soTrang?: number | null
+  hinhThucBia?: string | null
   moTa?: string | null
   hinhAnh?: string | null
   nguongTonToiThieu?: number

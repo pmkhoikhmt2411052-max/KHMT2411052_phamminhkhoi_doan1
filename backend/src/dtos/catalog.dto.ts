@@ -20,8 +20,15 @@ type SanPhamBase = {
   tenSp: string
   loaiSp: string
   tacGia: string | null
+  nguoiDich: string | null
+  tenNhaCungCap: string | null
   nhaXuatBan: string | null
   namXuatBan: number | null
+  ngonNgu: string | null
+  trongLuongGr: number | null
+  kichThuocBaoBi: string | null
+  soTrang: number | null
+  hinhThucBia: string | null
   moTa: string | null
   hinhAnh: string | null
   giaBan: unknown
@@ -39,8 +46,15 @@ export function toSanPhamPublicDto(sp: SanPhamBase) {
     tenSp: sp.tenSp,
     loaiSp: sp.loaiSp,
     tacGia: sp.tacGia,
+    nguoiDich: sp.nguoiDich,
+    tenNhaCungCap: sp.tenNhaCungCap,
     nhaXuatBan: sp.nhaXuatBan,
     namXuatBan: sp.namXuatBan,
+    ngonNgu: sp.ngonNgu,
+    trongLuongGr: sp.trongLuongGr,
+    kichThuocBaoBi: sp.kichThuocBaoBi,
+    soTrang: sp.soTrang,
+    hinhThucBia: sp.hinhThucBia,
     moTa: sp.moTa,
     hinhAnh: sp.hinhAnh,
     giaBan: formatMoney(sp.giaBan),
@@ -92,8 +106,15 @@ type SanPhamAdmin = {
   tenSp: string
   loaiSp: string
   tacGia: string | null
+  nguoiDich: string | null
+  tenNhaCungCap: string | null
   nhaXuatBan: string | null
   namXuatBan: number | null
+  ngonNgu: string | null
+  trongLuongGr: number | null
+  kichThuocBaoBi: string | null
+  soTrang: number | null
+  hinhThucBia: string | null
   moTa: string | null
   hinhAnh: string | null
   giaBan: unknown
@@ -114,8 +135,15 @@ export function toSanPhamAdminDto(sp: SanPhamAdmin) {
     tenSp: sp.tenSp,
     loaiSp: sp.loaiSp,
     tacGia: sp.tacGia,
+    nguoiDich: sp.nguoiDich,
+    tenNhaCungCap: sp.tenNhaCungCap,
     nhaXuatBan: sp.nhaXuatBan,
     namXuatBan: sp.namXuatBan,
+    ngonNgu: sp.ngonNgu,
+    trongLuongGr: sp.trongLuongGr,
+    kichThuocBaoBi: sp.kichThuocBaoBi,
+    soTrang: sp.soTrang,
+    hinhThucBia: sp.hinhThucBia,
     moTa: sp.moTa,
     hinhAnh: sp.hinhAnh,
     giaBan: formatMoney(sp.giaBan),

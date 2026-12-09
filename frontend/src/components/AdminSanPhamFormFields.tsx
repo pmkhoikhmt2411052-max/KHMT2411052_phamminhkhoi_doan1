@@ -14,8 +14,15 @@ export interface SanPhamFormValues {
   danhMucId: number
   nhaCungCapId?: number
   tacGia?: string
+  nguoiDich?: string
+  tenNhaCungCap?: string
   nhaXuatBan?: string
   namXuatBan?: number
+  ngonNgu?: string
+  trongLuongGr?: number
+  kichThuocBaoBi?: string
+  soTrang?: number
+  hinhThucBia?: string
   moTa?: string
   hinhAnh?: string
   giaBan: string
@@ -104,7 +111,7 @@ export function AdminSanPhamFormFields({
 
       <Row gutter={16}>
         <Col xs={24} sm={12}>
-          <Form.Item name="nhaCungCapId" label="Nhà cung cấp">
+          <Form.Item name="nhaCungCapId" label="Nhà cung cấp (hệ thống)">
             <Select
               allowClear
               showSearch
@@ -120,27 +127,47 @@ export function AdminSanPhamFormFields({
         </Col>
         <Col xs={24} sm={12}>
           <Form.Item name="tacGia" label="Tác giả" rules={[{ max: 200, message: 'Tối đa 200 ký tự' }]}>
-            <Input placeholder="Tác giả" disabled={disabled} />
+            <Input placeholder="Tên tác giả" disabled={disabled} />
           </Form.Item>
         </Col>
       </Row>
 
-      <Row gutter={16}>
-        <Col xs={24} sm={12}>
-          <Form.Item name="nhaXuatBan" label="Nhà xuất bản" rules={[{ max: 200, message: 'Tối đa 200 ký tự' }]}>
-            <Input placeholder="NXB" disabled={disabled} />
+      <div className="pt-1">
+        <p className="mb-2 text-sm font-semibold text-slate-800">Thông tin xuất bản &amp; quy cách (tùy chọn)</p>
+        <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Form.Item name="tenNhaCungCap" label="Tên nhà cung cấp" rules={[{ max: 200, message: 'Tối đa 200 ký tự' }]}>
+            <Input placeholder="VD: NXB Kim Đồng, 1980 Books" disabled={disabled} />
           </Form.Item>
-        </Col>
-        <Col xs={24} sm={12}>
+          <Form.Item name="nhaXuatBan" label="Nhà xuất bản" rules={[{ max: 200, message: 'Tối đa 200 ký tự' }]}>
+            <Input placeholder="VD: Kim Đồng, Công Thương" disabled={disabled} />
+          </Form.Item>
           <Form.Item
             name="namXuatBan"
             label="Năm xuất bản"
             rules={[{ type: 'integer', min: 0, max: new Date().getFullYear() + 1, message: 'Năm xuất bản không hợp lệ' }]}
           >
-            <InputNumber className="w-full" min={0} max={new Date().getFullYear() + 1} precision={0} disabled={disabled} />
+            <InputNumber className="w-full" min={0} max={new Date().getFullYear() + 1} precision={0} placeholder="VD: 2026" disabled={disabled} />
           </Form.Item>
-        </Col>
-      </Row>
+          <Form.Item name="nguoiDich" label="Người dịch" rules={[{ max: 200, message: 'Tối đa 200 ký tự' }]}>
+            <Input placeholder="Để trống nếu sách tiếng Việt" disabled={disabled} />
+          </Form.Item>
+          <Form.Item name="ngonNgu" label="Ngôn ngữ" rules={[{ max: 100, message: 'Tối đa 100 ký tự' }]}>
+            <Input placeholder="VD: Tiếng Việt" disabled={disabled} />
+          </Form.Item>
+          <Form.Item name="trongLuongGr" label="Trọng lượng (gr)" rules={[{ type: 'integer', min: 0, message: 'Trọng lượng không hợp lệ' }]}>
+            <InputNumber className="w-full" min={0} precision={0} placeholder="VD: 480" disabled={disabled} />
+          </Form.Item>
+          <Form.Item name="kichThuocBaoBi" label="Kích thước bao bì" rules={[{ max: 100, message: 'Tối đa 100 ký tự' }]}>
+            <Input placeholder="VD: 20.5 x 13 x 2.3 cm" disabled={disabled} />
+          </Form.Item>
+          <Form.Item name="soTrang" label="Số trang" rules={[{ type: 'integer', min: 0, message: 'Số trang không hợp lệ' }]}>
+            <InputNumber className="w-full" min={0} precision={0} placeholder="VD: 464" disabled={disabled} />
+          </Form.Item>
+          <Form.Item name="hinhThucBia" label="Hình thức bìa" rules={[{ max: 100, message: 'Tối đa 100 ký tự' }]}>
+            <Input placeholder="VD: Bìa Mềm" disabled={disabled} />
+          </Form.Item>
+        </div>
+      </div>
 
       <Row gutter={16}>
         <Col xs={24} sm={12}>
@@ -196,8 +223,15 @@ export function toSanPhamPayload(values: SanPhamFormValues) {
     danhMucId: values.danhMucId,
     nhaCungCapId: values.nhaCungCapId ?? null,
     tacGia: text(values.tacGia),
+    nguoiDich: text(values.nguoiDich),
+    tenNhaCungCap: text(values.tenNhaCungCap),
     nhaXuatBan: text(values.nhaXuatBan),
     namXuatBan: values.namXuatBan ?? null,
+    ngonNgu: text(values.ngonNgu),
+    trongLuongGr: values.trongLuongGr ?? null,
+    kichThuocBaoBi: text(values.kichThuocBaoBi),
+    soTrang: values.soTrang ?? null,
+    hinhThucBia: text(values.hinhThucBia),
     moTa: text(values.moTa),
     hinhAnh: text(values.hinhAnh),
     giaBan: values.giaBan.trim(),

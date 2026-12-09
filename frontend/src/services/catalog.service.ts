@@ -19,8 +19,15 @@ export interface SanPhamPublicDto {
   tenSp: string
   loaiSp: string
   tacGia: string | null
+  nguoiDich: string | null
+  tenNhaCungCap: string | null
   nhaXuatBan: string | null
   namXuatBan: number | null
+  ngonNgu: string | null
+  trongLuongGr: number | null
+  kichThuocBaoBi: string | null
+  soTrang: number | null
+  hinhThucBia: string | null
   moTa: string | null
   hinhAnh: string | null
   giaBan: string

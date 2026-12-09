@@ -23,7 +23,8 @@ const TRANG_THAI_OPTIONS: Array<{ value: 'DANG_BAN' | 'NGUNG_BAN'; label: string
 
 const PRODUCT_FIELDS = [
   'maSp', 'isbn', 'tenSp', 'loaiSp', 'danhMucId', 'nhaCungCapId', 'tacGia',
-  'nhaXuatBan', 'namXuatBan', 'moTa', 'hinhAnh', 'giaBan', 'nguongTonToiThieu',
+  'nguoiDich', 'tenNhaCungCap', 'nhaXuatBan', 'namXuatBan', 'ngonNgu', 'trongLuongGr',
+  'kichThuocBaoBi', 'soTrang', 'hinhThucBia', 'moTa', 'hinhAnh', 'giaBan', 'nguongTonToiThieu',
 ]
 
 /** UC15 — quản trị sản phẩm. Tồn kho chỉ đọc, thay đổi qua nghiệp vụ kho. */
@@ -101,8 +102,15 @@ export function AdminSanPhamTab() {
       danhMucId: record.danhMucId,
       nhaCungCapId: record.nhaCungCapId ?? undefined,
       tacGia: record.tacGia ?? '',
+      nguoiDich: record.nguoiDich ?? '',
+      tenNhaCungCap: record.tenNhaCungCap ?? '',
       nhaXuatBan: record.nhaXuatBan ?? '',
       namXuatBan: record.namXuatBan ?? undefined,
+      ngonNgu: record.ngonNgu ?? '',
+      trongLuongGr: record.trongLuongGr ?? undefined,
+      kichThuocBaoBi: record.kichThuocBaoBi ?? '',
+      soTrang: record.soTrang ?? undefined,
+      hinhThucBia: record.hinhThucBia ?? '',
       moTa: record.moTa ?? '',
       hinhAnh: record.hinhAnh ?? '',
       giaBan: record.giaBan,
